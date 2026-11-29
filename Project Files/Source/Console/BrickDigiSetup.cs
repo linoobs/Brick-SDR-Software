@@ -1,4 +1,4 @@
-/*  BrickDigiSetup.cs
+﻿/*  BrickDigiSetup.cs
 
     Setup - General - DIGI MODES (after Navigation): a tab for the digital modes with a page each for FT8 / FT4, RTTY and FreeDV.
     The FT8 / FT4 page has the Network Services group with PSK Reporter spotting (BrickPskReporter.cs).
@@ -43,25 +43,24 @@ namespace BrickSDR
             TextBox tq = field(gq, "API key", 90, 22, 190, c.QrzKey, true);
             Button bq = new Button { Text = "Check key", Location = new Point(400, 20), Size = new Size(90, 25) };
             Label lq = new Label { AutoSize = false, Location = new Point(16, 50), Size = new Size(470, 46) };
-            // no paid QRZ subscription: the QSOs are collected in a file that is imported by hand (QRZ logbook - Import)
-            Button bqf = new Button { Text = "Import file (no subscription)", Location = new Point(500, 20), Size = new Size(160, 25) };
-            Button bqd = new Button { Text = "Clear list (after import)", Location = new Point(500, 50), Size = new Size(160, 25) };
-            gq.Controls.AddRange(new Control[] { cq, bq, lq, bqf, bqd });
+            // no paid QRZ subscription: the one log of the program (qso_log.adi) is imported by hand (QRZ logbook - Import); QRZ skips the QSOs it already has
+            Button bqf = new Button { Text = "Import log (no subscription)", Location = new Point(500, 20), Size = new Size(160, 25) };
+            gq.Controls.AddRange(new Control[] { cq, bq, lq, bqf });
             bqf.Click += (s, e) =>
             {
                 try
                 {
-                    if (System.IO.File.Exists(OnlineLogs.ManualFile)) System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + OnlineLogs.ManualFile + "\"");
+                    if (System.IO.File.Exists(OnlineLogs.LogFile)) System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + OnlineLogs.LogFile + "\"");
                     else
                     {
-                        lq.Text = "No QSOs are waiting. Without a subscription they are collected in qrz_manual.adi when they are logged.";
-                        System.Diagnostics.Process.Start("explorer.exe", "\"" + System.IO.Path.GetDirectoryName(OnlineLogs.ManualFile) + "\"");
+                        lq.Text = "No QSO is logged yet. Every QSO goes to qso_log.adi; without a subscription import that file on logbook.qrz.com.";
+                        System.Diagnostics.Process.Start("explorer.exe", "\"" + System.IO.Path.GetDirectoryName(OnlineLogs.LogFile) + "\"");
                     }
                     System.Diagnostics.Process.Start("https://logbook.qrz.com/");
                 }
                 catch { }
             };
-            bqd.Click += (s, e) => { OnlineLogs.ManualDone(); lq.Text = "List cleared (the file is kept as qrz_imported_*.adi). The next QSOs start a new one."; };
+
             cq.CheckedChanged += (s, e) => { c.Qrz = cq.Checked; OnlineLogs.Save(); };
             tq.TextChanged += (s, e) => { c.QrzKey = tq.Text.Trim(); OnlineLogs.Save(); };
             bq.Click += (s, e) =>

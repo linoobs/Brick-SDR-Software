@@ -1278,20 +1278,7 @@ namespace BrickSDR
             }
         }
 
-        private string FtLogFile
-        {
-            get
-            {
-                string f = Path.Combine(DigiModesFolder, "ft_log.adi");
-                try
-                {
-                    string old = Path.Combine(AppDataPath, "ft_log.adi");      // where it was before: move it over once
-                    if (File.Exists(old) && !File.Exists(f)) File.Move(old, f);
-                }
-                catch { }
-                return f;
-            }
-        }
+        private string FtLogFile { get { return QsoLogFile; } }       // one log for every kind of QSO (BrickQsoLog.cs); the old ft_log.adi is merged into it
 
         private void ftLogQso()
         {

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Brick-SDR 1.4.7 - User Guide and Change Log</title>
+<title>Brick-SDR 1.4.8 - User Guide and Change Log</title>
 <style>
 @page { size: A4; margin: 17mm 16mm 18mm 16mm; @bottom-center { content: counter(page); font: 9pt "Segoe UI", Arial, sans-serif; color: #6b7280; } }
 @page :first { margin: 0; @bottom-center { content: none; } }
@@ -50,7 +50,7 @@ ul.cl li { margin: 2pt 0; padding-left: 0; }
   <h1>Brick-SDR</h1>
   <div class="sub">User guide and complete change log</div>
   <p>Brick-SDR is a restyled fork of Thetis 2.10.3.x, the SDR console for OpenHPSDR / ANAN / Hermes Lite 2 radios, with a new dark interface, automatic Brick2 / Brick3 detection, the official WDSP 2.11 (including the new NNR noise reduction) and built-in digital modes: FT8 / FT4 with Auto CQ, CW, RTTY and FreeDV.</p>
-  <div class="meta">Version 1.4.7 &middot; 23 November 2026 &middot; GNU GPL v2 &middot; Windows, .NET Framework 4.8, x64<br>
+  <div class="meta">Version 1.4.8 &middot; 29 November 2026 &middot; GNU GPL v2 &middot; Windows, .NET Framework 4.8, x64<br>
   github.com/linoobs/Brick-SDR-Software</div>
   <img src="img/main.png" alt="Brick-SDR main window">
 </section>
@@ -74,10 +74,16 @@ ul.cl li { margin: 2pt 0; padding-left: 0; }
   <div class="sub"><a href="#c8-look">Frequency display and colours</a></div></li>
 <li><a href="#c9">9. Files, troubleshooting, build</a></li>
 <li><a href="#c10">10. Complete change log</a>
-  <div class="sub"><a href="#v1-4-7">v1.4.7</a> &middot; <a href="#v1-4-6">v1.4.6</a> &middot; <a href="#v1-4-5">v1.4.5</a> &middot; <a href="#v1-4-4">v1.4.4</a> &middot; <a href="#v1-4-3">v1.4.3</a> &middot; <a href="#v1-4-2">v1.4.2</a> &middot; <a href="#v1-4-1">v1.4.1</a> &middot; <a href="#v1-4">v1.4</a> &middot; <a href="#v1-4-hl2">v1.4_hl2</a> &middot; <a href="#v1-3-8">v1.3.8</a> &middot; <a href="#v1-3-7">v1.3.7</a> &middot; <a href="#v1-3-6">v1.3.6</a> &middot; <a href="#v1-3-5">v1.3.5</a> &middot; <a href="#v1-3-4">v1.3.4</a> &middot; <a href="#v1-3-3">v1.3.3</a> &middot; <a href="#v1-3-2">v1.3.2</a> &middot; <a href="#v1-3-1">v1.3.1</a> &middot; <a href="#v1-3">v1.3</a> &middot; <a href="#v1-2">v1.2</a> &middot; <a href="#v1-1">v1.1</a></div></li>
+  <div class="sub"><a href="#v1-4-8">v1.4.8</a> &middot; <a href="#v1-4-7">v1.4.7</a> &middot; <a href="#v1-4-6">v1.4.6</a> &middot; <a href="#v1-4-5">v1.4.5</a> &middot; <a href="#v1-4-4">v1.4.4</a> &middot; <a href="#v1-4-3">v1.4.3</a> &middot; <a href="#v1-4-2">v1.4.2</a> &middot; <a href="#v1-4-1">v1.4.1</a> &middot; <a href="#v1-4">v1.4</a> &middot; <a href="#v1-4-hl2">v1.4_hl2</a> &middot; <a href="#v1-3-8">v1.3.8</a> &middot; <a href="#v1-3-7">v1.3.7</a> &middot; <a href="#v1-3-6">v1.3.6</a> &middot; <a href="#v1-3-5">v1.3.5</a> &middot; <a href="#v1-3-4">v1.3.4</a> &middot; <a href="#v1-3-3">v1.3.3</a> &middot; <a href="#v1-3-2">v1.3.2</a> &middot; <a href="#v1-3-1">v1.3.1</a> &middot; <a href="#v1-3">v1.3</a> &middot; <a href="#v1-2">v1.2</a> &middot; <a href="#v1-1">v1.1</a></div></li>
 </ol>
 </div>
 
+<h2>What is new in 1.4.8</h2>
+<ul>
+<li><b>Tuning step at start.</b> With <i>Keep my tuning step</i> on, the step is no longer set to 500 Hz at every start; the step of the mode you were in comes back &mdash; <a href="#c3-step">section 3</a>.</li>
+<li><b>One QSO log.</b> Every QSO of every mode goes to <code>digi_modes\qso_log.adi</code>; the old <code>ft_log.adi</code> and <code>qrz_manual.adi</code> are merged into it at the first start &mdash; <a href="#c4-common">section 4.7</a>.</li>
+<li><b>Mute all</b> (right click on MUTE) is kept over a restart &mdash; <a href="#c3">section 3</a>.</li>
+</ul>
 <h2>What is new in 1.4.7</h2>
 <ul>
 <li><b>FT8 / FT4 Auto CQ</b> with a timer: the program calls CQ, answers callers, logs the QSOs and calls CQ again without an operator &mdash; <a href="#c4-auto">section 4.2</a>.</li>
@@ -126,11 +132,11 @@ ul.cl li { margin: 2pt 0; padding-left: 0; }
 <p><b>Right column:</b> bands, modes (pairs LSB/USB, CW-L/CW-U, AM/SAM, DIGL/DIGU), filters, AGC buttons and the DIGI drop-down. The arrows at both sides of the displays fold the left and the right column away; the state is remembered.</p>
 <p><b>Displays:</b> panadapter and waterfall for RX1 (orange frame) and RX2 (green frame) with an independent spectrum / waterfall splitter for each receiver. Buttons beside Zoom: <b>3D</b> (per receiver) and <b>DXC</b> (DX cluster spots).</p>
 <p><b>Window size:</b> from 1280 &times; 721 up to the size of the monitor; the layout scales (compact mode). The digits of VFO A and VFO B always have the same size, whatever the band.</p>
-<p><b>Mute</b> (right click on MUTE = mute all) and the TX levels strip (MIC, EQ, LVLR, CFC, COMP, ALC; right click on the meter to show or hide it) are under the panadapter.</p>
+<p><b>Mute</b> (right click on MUTE = mute all: MUTE, RX2 mute, the VAC outputs and the monitor go quiet and the button turns red; a second right click returns everything to what it was; the state is kept over a restart) and the TX levels strip (MIC, EQ, LVLR, CFC, COMP, ALC; right click on the meter to show or hide it) are under the panadapter.</p>
 <h3 id="c3-mouse">Tuning with the mouse</h3>
 <p>A left click on the waterfall or the spectrum (outside the visor, the top strip and the dB scale) tunes to the nearest station (LSB: upper edge, USB: lower edge, rounded to 500 Hz). The cursor stays an arrow. The grey strip tunes; the filter edges are not dragged on the panadapter. A right click on the display switches the frequency box at the pointer on and off.</p>
 <h3 id="c3-step">Tuning step</h3>
-<p>The step follows the mode (SSB 500 Hz, CW / digital 10 Hz, AM / FM 1 kHz). <b>Setup &rarr; General &rarr; Options &rarr; Miscellaneous &rarr; Keep my tuning step</b> turns this automatic step off. With it on, every mode <b>remembers the step you chose in it</b> (file <code>tune_step_modes.txt</code>): a change of mode or band brings back the step of the new mode, and a mode that was not used before keeps the current step.</p>
+<p>The step follows the mode (SSB 500 Hz, CW / digital 10 Hz, AM / FM 1 kHz). <b>Setup &rarr; General &rarr; Options &rarr; Miscellaneous &rarr; Keep my tuning step</b> turns this automatic step off. With it on, every mode <b>remembers the step you chose in it</b> (file <code>tune_step_modes.txt</code>): a change of mode or band brings back the step of the new mode, and a mode that was not used before keeps the current step. At the start of the program the step of the mode of RX1 comes back (it is no longer set to 500 Hz).</p>
 <h3 id="c3-3d">3D spectrum</h3>
 <p>The <b>3D</b> button replaces the panadapter with ridges coloured like the waterfall (the waterfall itself stays 2D). The style is chosen in Setup &rarr; Display &rarr; General: Classic (default), Proportional, Custom (peak height in %). The 0 Hz and band edge lines, the dB scale and the MNF notches follow the 3D perspective; the two-tone IMD readings are shown in 3D too.</p>
 <h3 id="c3-rx2">RX2, SUB-RX, per band memories</h3>
@@ -200,7 +206,7 @@ ul.cl li { margin: 2pt 0; padding-left: 0; }
 <ul>
 <li><b>Automatic RX level</b> (Setup &rarr; DIGI MODES &rarr; RX level): lowers the decoder level when the audio clips, raises it when it stays low. The decoder audio does not depend on RX AF or MUTE.</li>
 <li><b>PSK Reporter</b> spotting (off by default; Setup &rarr; General &rarr; DIGI MODES &rarr; FT8/FT4 &rarr; Network Services).</li>
-<li><b>Logging:</b> every QSO goes to <code>digi_modes\qso_log.adi</code> and, if enabled, to QRZ.com Logbook, eQSL, Club Log and LoTW (TQSL). The keys are stored encrypted for the Windows user; failed uploads are retried. Without a paid QRZ subscription the QSOs are collected in <code>qrz_manual.adi</code> for a manual import (Setup &rarr; DIGI MODES &rarr; Online logs).</li>
+<li><b>Logging:</b> every QSO of every kind (FT8 / FT4, RTTY, CW, SSB, FreeDV, the log bar) goes to <b>one file</b>, <code>digi_modes\qso_log.adi</code> (ADIF 3), and, if enabled, to QRZ.com Logbook, eQSL, Club Log and LoTW (TQSL). The keys are stored encrypted for the Windows user; failed uploads are retried. Without a paid QRZ subscription import the same file on logbook.qrz.com (Setup &rarr; DIGI MODES &rarr; Online logs &rarr; <i>Import log</i> opens the folder and the site; QRZ skips the QSOs it already has). The <b>Log</b> button of the FT8 / FT4 window opens the same file. Older versions kept <code>ft_log.adi</code> and <code>qrz_manual.adi</code>: at the first start of 1.4.8 their QSOs are merged into <code>qso_log.adi</code> and those files are removed.</li>
 <li><b>Log bar</b> under the panadapter (SSB, AM, FM, CW, RTTY by hand): call, report, name, QTH, Save, QRZ.com and Google buttons; look-up while typing (callook.info, HamDB, RadioID, own logs, country table; HamQTH / QRZ XML with log-in). It is hidden while the FT8 / FT4 window is open.</li>
 </ul>
 </section>
@@ -253,7 +259,7 @@ ul.cl li { margin: 2pt 0; padding-left: 0; }
 <section class="chapter" id="c9">
 <h1>9. Files, troubleshooting, build</h1>
 <h3>User data</h3>
-<p>Everything is in <code>%APPDATA%\OpenHPSDR\Brick-SDR-x64</code>: the settings database, <code>digital.txt</code>, <code>rade.txt</code>, <code>appearance.txt</code>, <code>ntp.txt</code>, <code>tune_step_modes.txt</code>, the <code>digi_modes\</code> logs and <code>ErrorLog.txt</code>.</p>
+<p>Everything is in <code>%APPDATA%\OpenHPSDR\Brick-SDR-x64</code>: the settings database, <code>digital.txt</code>, <code>rade.txt</code>, <code>appearance.txt</code>, <code>ntp.txt</code>, <code>tune_step_keep.txt</code>, <code>tune_step_modes.txt</code>, <code>mute_all.txt</code>, the <code>digi_modes\</code> folder (the one QSO log <code>qso_log.adi</code>) and <code>ErrorLog.txt</code>.</p>
 <h3>Reporting a problem</h3>
 <p>Open a GitHub issue with the radio model and firmware, <code>ErrorLog.txt</code> and screenshots of the problem and of the related Setup pages.</p>
 <h3>Build</h3>
@@ -265,7 +271,12 @@ ul.cl li { margin: 2pt 0; padding-left: 0; }
 <!-- ===================== 10 ===================== -->
 <section class="chapter" id="c10">
 <h1>10. Complete change log</h1>
-<h3 id="v1-4-7">v1.4.7</h3>
+<h3 id="v1-4-8">v1.4.8</h3>
+<ul class="cl">
+<li><span class="tag fix">fix</span> "Keep my tuning step": the step was set to 500 Hz at every start and the per-mode memory took that value; now the step of the mode of RX1 (else the one saved) comes back at the start.</li>
+<li><span class="tag change">change</span> One QSO log for every kind of QSO: digi_modes\qso_log.adi. The old ft_log.adi, qrz_manual.adi and qrz_imported_*.adi are merged into it at the first start (no QSO twice) and removed. The Log button of the FT8 window and the QRZ import (Setup &gt; DIGI MODES &gt; Online logs &gt; Import log) use the same file; the "Clear list" button is gone.</li>
+<li><span class="tag fix">fix</span> "Mute all" (right click on MUTE) is kept over a restart; switching it off returns MUTE, RX2 mute and the VAC mute to what they were before it.</li>
+</ul><h3 id="v1-4-7">v1.4.7</h3>
 <ul class="cl">
 <li><span class="tag add">add</span> FT8 / FT4: Auto CQ button with a timer (minutes). It calls CQ, answers callers, logs every QSO and starts the next CQ without an operator; Enable TX does not have to be pressed each time. It stops on Halt, when the timer ends (a QSO in progress is finished), when the window is closed or the mode changes.</li>
 <li><span class="tag add">add</span> Auto CQ: stations that call during a QSO are remembered. If the partner does not answer after RR73 or after two reports, the farthest caller is answered first (distance from your locator).</li>

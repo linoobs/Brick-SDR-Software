@@ -277,6 +277,7 @@ namespace BrickSDR
             // look settings of Setup > Appearance: frequency font / colour, colour of lit buttons
             BrickAppearance.Load(AppDataPath);
             BrickNtp.Load(AppDataPath);
+            qsoLogMigrate();                 // the old log files (ft_log.adi, qrz_manual.adi) are merged into qso_log.adi
             PrettyTrackBar.BrickAccent = BrickAppearance.Accent;
             BrickAppearance.AccentChanged += (o, n) => { PrettyTrackBar.BrickAccent = n; BrickAppearance.RecolorAll(o, n); };
             BrickAppearance.Changed += () => { try { if (boxA != null) boxA.Invalidate(); if (boxB != null) boxB.Invalidate(); } catch { } };
@@ -396,9 +397,28 @@ namespace BrickSDR
             brickUpdateRx2Enabled();
             brickSyncRx2Band();
 
-            // default tuning step 500 Hz
+            // tuning step at the start: 500 Hz, unless "Keep my tuning step" is on - then the step the user had stays: the one remembered for the mode
+            // the receiver starts in (tune_step_modes.txt), else the one saved in the database
             int idx = TuneStepLookup("500Hz");
-            if (idx >= 0) TuneStepIndex = idx;
+            if (BrickKeepStep)
+            {
+                int keepIdx = tune_step_index;
+                try
+                {
+                    stepModesLoad();
+                    string savedStep;
+                    if (isDSPModeValid(RX1DSPMode) && _stepByMode.TryGetValue(RX1DSPMode.ToString(), out savedStep))
+                    {
+                        int k = TuneStepLookup(savedStep);
+                        if (k >= 0) keepIdx = k;
+                    }
+                }
+                catch { }
+                if (keepIdx >= 0 && keepIdx < tune_step_list.Count) idx = keepIdx;
+                _stepRestoring = true;
+                try { if (idx >= 0) TuneStepIndex = idx; } finally { _stepRestoring = false; }
+            }
+            else if (idx >= 0) TuneStepIndex = idx;
 
             this.Resize += (s, e) => updateResolutionStatusBarText();
             updateResolutionStatusBarText();
@@ -905,6 +925,40 @@ namespace BrickSDR
                 ptbAF_Scroll(this, EventArgs.Empty);
             }
             chkMUT.Invalidate();
+            brickSaveMuteAll();
+        }
+
+        // "mute all" (right click on MUTE) survives a restart. mute_all.txt: 1 | MUTE | RX2 mute | VAC1 follows MUTE | VAC2 follows MUTE, the values the buttons had
+        // BEFORE it, so that switching it off later still returns to them. The file is removed when mute all is switched off.
+        private string MuteAllFile { get { return Path.Combine(AppDataPath, "mute_all.txt"); } }
+        private bool brickMuteRestored;
+
+        private void brickSaveMuteAll()
+        {
+            try
+            {
+                if (!brickMuteAll) { if (File.Exists(MuteAllFile)) File.Delete(MuteAllFile); return; }
+                File.WriteAllText(MuteAllFile, "1|" + (brickPrevMut ? 1 : 0) + "|" + (brickPrevMut2 ? 1 : 0) + "|" + (brickPrevVac1 ? 1 : 0) + "|" + (brickPrevVac2 ? 1 : 0));
+            }
+            catch { }
+        }
+
+        // once after the start (from brickTick): the buttons go back to what they were before mute all, then mute all is switched on again.
+        // The database holds the buttons as mute all left them (MUTE on), which is why the left button used to be on after a restart.
+        private void brickRestoreMuteAll()
+        {
+            brickMuteRestored = true;
+            try
+            {
+                if (!File.Exists(MuteAllFile)) return;
+                string[] p = File.ReadAllText(MuteAllFile).Trim().Split('|');
+                if (p.Length < 5 || p[0] != "1") return;
+                chkMUT.Checked = p[1] == "1";
+                if (RX2Enabled) chkRX2Mute.Checked = p[2] == "1";
+                m_bMuteWillMuteVAC1 = p[3] == "1"; m_bMuteWillMuteVAC2 = p[4] == "1";
+                brickSetMuteAll(true);
+            }
+            catch { }
         }
         private bool brickLastMox;
         private int brickLeftBottom;
@@ -2166,6 +2220,7 @@ namespace BrickSDR
 
         private void brickTick(object sender, EventArgs e)
         {
+            if (!brickMuteRestored && !initializing && !IsSetupFormNull) brickRestoreMuteAll();
             brickHideDigitalSettings();
             // one TX tag (VFO A or B) must always be on: with both off the RX2 DDC frequency is never sent to the radio (a saved state
             // from an older build could have both off)

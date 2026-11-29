@@ -5,10 +5,12 @@
 */
 
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 namespace BrickSDR
@@ -61,9 +63,68 @@ namespace BrickSDR
 
     public partial class Console
     {
-        private string QsoLogFile { get { return Path.Combine(DigiModesFolder, "qso_log.adi"); } }
+        // ONE log file for every kind of QSO (FT8 / FT4, RTTY, CW, SSB, FreeDV, the log bar)
+        private string QsoLogFile { get { qsoLogMigrate(); return Path.Combine(DigiModesFolder, "qso_log.adi"); } }
 
-        internal void OnlineLogsInit() { OnlineLogs.Init(DigiModesFolder, _digiMyCall); }
+        internal void OnlineLogsInit() { qsoLogMigrate(); OnlineLogs.Init(DigiModesFolder, _digiMyCall); }
+
+        private bool _qsoLogMigrated;
+
+        // The older versions kept QSOs in several files: ft_log.adi (the FT8 / FT4 log, first in the data folder, then in digi_modes), qrz_manual.adi
+        // (the QSOs waiting for a manual QRZ import) and qrz_imported_*.adi. Their QSOs are moved once into qso_log.adi (a QSO that is there already is
+        // not added twice) and the old files are removed.
+        private void qsoLogMigrate()
+        {
+            if (_qsoLogMigrated) return;
+            _qsoLogMigrated = true;
+            try
+            {
+                string dir = DigiModesFolder, main = Path.Combine(dir, "qso_log.adi");
+                List<string> old = new List<string>();
+                old.Add(Path.Combine(AppDataPath, "ft_log.adi"));
+                old.Add(Path.Combine(dir, "ft_log.adi"));
+                old.Add(Path.Combine(dir, "qrz_manual.adi"));
+                try { old.AddRange(Directory.GetFiles(dir, "qrz_imported_*.adi")); } catch { }
+                HashSet<string> have = new HashSet<string>();
+                if (File.Exists(main)) foreach (string r in Regex.Split(File.ReadAllText(main), "<EOR>", RegexOptions.IgnoreCase)) { string k = qsoKey(r); if (k != null) have.Add(k); }
+                foreach (string src in old)
+                {
+                    if (!File.Exists(src)) continue;
+                    StringBuilder add = new StringBuilder();
+                    foreach (string r in Regex.Split(File.ReadAllText(src), "<EOR>", RegexOptions.IgnoreCase))
+                    {
+                        string k = qsoKey(r);
+                        if (k == null || !have.Add(k)) continue;
+                        int eoh = r.IndexOf("<EOH>", StringComparison.OrdinalIgnoreCase);
+                        add.Append((eoh >= 0 ? r.Substring(eoh + 5) : r).Trim()).Append("<EOR>\r\n");
+                    }
+                    if (add.Length > 0)
+                    {
+                        bool fresh = !File.Exists(main);
+                        File.AppendAllText(main, (fresh ? "Brick-SDR QSO log\r\n<ADIF_VER:5>3.1.4 <PROGRAMID:9>Brick-SDR <EOH>\r\n" : "") + add, Encoding.ASCII);
+                    }
+                    File.Delete(src);
+                }
+            }
+            catch { }
+        }
+
+        // a QSO is told from another by call, date, time (to the minute) and band; null when the text is no QSO record
+        private static string qsoKey(string rec)
+        {
+            string call = qsoField(rec, "CALL");
+            if (call.Length == 0) return null;
+            string t = qsoField(rec, "TIME_ON");
+            return call.ToUpperInvariant() + "|" + qsoField(rec, "QSO_DATE") + "|" + (t.Length > 4 ? t.Substring(0, 4) : t) + "|" + qsoField(rec, "BAND").ToUpperInvariant();
+        }
+
+        private static string qsoField(string rec, string tag)
+        {
+            Match m = Regex.Match(rec, "<" + tag + @":(\d+)(?::[A-Za-z])?>", RegexOptions.IgnoreCase);
+            if (!m.Success) return "";
+            int n = int.Parse(m.Groups[1].Value), at = m.Index + m.Length;
+            return at + n <= rec.Length ? rec.Substring(at, n) : "";
+        }
 
         // writes the record to the local ADIF log and hands it to the online logbooks; returns the text for the status line
         internal string QsoLogAdd(Qso q)

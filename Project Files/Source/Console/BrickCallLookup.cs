@@ -227,7 +227,7 @@ namespace BrickSDR
         private static CallInfo OwnLog(string call, string folder)
         {
             CallInfo r = new CallInfo();
-            foreach (string file in new[] { "ft_log.adi", "qso_log.adi" })
+            foreach (string file in new[] { "qso_log.adi" })
             {
                 string path = Path.Combine(folder, file);
                 if (!File.Exists(path)) continue;

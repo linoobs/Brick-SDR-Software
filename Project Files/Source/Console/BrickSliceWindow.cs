@@ -124,6 +124,7 @@ namespace BrickSDR
                 cmaster.SetRunPanadapter(b.Stream, true);
                 armedOn = true; armedPixels = n; armedRate = rate; armedZoom = b.Zoom; armedFft = fft;
                 if (pix.Length != n) pix = new float[n];
+                if (wf != null) { wf.Dispose(); wf = null; }       // old lines have another frequency scale
                 newWaterfall();
             }
 
@@ -323,7 +324,8 @@ namespace BrickSDR
             private readonly BrickSliceView view;
             private BrickBtn on, mute, bA, bB, auto;
             private BrickNum freq, vol, pan, dbLo, dbHi;
-            private BrickDropDown mode, step, band;
+            private BrickDropDown mode, step, band, span;
+            private int spanRate;
             private Label meter, note;
             private readonly Timer timer = new Timer { Interval = 40 };
             private bool syncing;
@@ -397,10 +399,13 @@ namespace BrickSDR
                 dbHi = new BrickNum { Left = 340, Top = 42, Width = 84, Height = 24, Minimum = -200, Maximum = 20, Increment = 5, Value = b.DbHi };
                 dbHi.ValueChanged += (s, e) => { if (syncing) return; b.Auto = false; b.DbHi = (int)dbHi.Value; };
                 top.Controls.Add(dbHi);
-                meter = new Label { Left = 440, Top = 46, Width = 150, Height = 20, ForeColor = cMuted };
+                // width of the picture: a part of the sample rate (zoom 1, 2, 4 ... 32); the rate itself is the one of RX1 for all receivers
+                span = new BrickDropDown { Left = 440, Top = 42, Width = 92, Height = 24 };
+                span.SelectedChanged += (s, e) => { if (syncing || span.SelectedIndex < 0) return; b.Zoom = Math.Pow(2, span.SelectedIndex); c.brickSlicesSave(); };
+                top.Controls.Add(span);
+                meter = new Label { Left = 540, Top = 46, Width = 216, Height = 20, ForeColor = cMuted };
                 top.Controls.Add(meter);
-                note = new Label { Left = 596, Top = 46, Width = 160, Height = 20, ForeColor = cMuted };
-                top.Controls.Add(note);
+                note = new Label { Visible = false };
 
                 timer.Tick += (s, e) => onTick();
                 VisibleChanged += (s, e) => { timer.Enabled = Visible; if (!Visible) view.Disarm(); else sync(true); };
@@ -433,6 +438,16 @@ namespace BrickSDR
                     decimal f = (decimal)Math.Round(b.FreqMHz, 5);
                     if (freq.Value != f) freq.Value = f;
                     if (mode.SelectedIndex != b.Mode) mode.SelectedIndex = b.Mode;
+                    int rate = c.SampleRateRX1 > 0 ? c.SampleRateRX1 : 48000;
+                    if (rate != spanRate)
+                    {
+                        spanRate = rate;
+                        List<string> items = new List<string>();
+                        for (int z = 1; z <= 32; z *= 2) items.Add((rate * 0.92 / z / 1000.0).ToString("0", CultureInfo.InvariantCulture) + " kHz");
+                        span.SetItems(items);
+                    }
+                    int zi = (int)Math.Round(Math.Log(Math.Max(1.0, b.Zoom), 2));
+                    if (zi >= 0 && zi < span.Items.Count && span.SelectedIndex != zi) span.SelectedIndex = zi;
                     int bd = brickSliceBandOf(b.FreqMHz);
                     if (bd >= 0 && band.SelectedIndex != bd) band.SelectedIndex = bd;
                     if (vol.Value != b.Volume) vol.Value = b.Volume;
@@ -454,8 +469,9 @@ namespace BrickSDR
                     {
                         sync(false);
                         bool avail = c.BrickSlicesAvailable;
-                        note.Text = !avail ? "needs a 4-receiver radio" : (b.Blocked ? "busy: diversity / PureSignal" : "");
-                        if (b.On)
+                        if (!avail) meter.Text = "needs a 4-receiver radio";
+                        else if (b.Blocked) meter.Text = "busy: diversity / PureSignal";
+                        else if (b.On)
                         {
                             double dbm = WDSP.GetRXAMeter(b.Chan, WDSP.rxaMeterType.RXA_S_AV);
                             meter.Text = "Signal " + dbm.ToString("0", CultureInfo.InvariantCulture) + " dB" + (b.Silenced ? "   (TX)" : "");

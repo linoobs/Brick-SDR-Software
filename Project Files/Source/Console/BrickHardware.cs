@@ -145,6 +145,12 @@ namespace BrickSDR
             BrickProfiles.ApplyOnce(console, name, _mac);
         }
 
+        // Brick2 FPGA with four DDCs (third MAC byte 05): slices 3 and 4 can run on DDC2 / DDC3
+        public static bool SliceCapable
+        {
+            get { return IdentifiedBrick == true && _mac != null && _mac.Length == 12 && _mac.StartsWith("02B2") && _mac.Substring(4, 2) == "05"; }
+        }
+
         // true / false once a radio has been identified (Brick2 / Brick3 or anything else), null before
         public static bool? IdentifiedBrick;
 

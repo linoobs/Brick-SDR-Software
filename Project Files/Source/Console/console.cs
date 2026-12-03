@@ -8563,6 +8563,7 @@ namespace BrickSDR
                     break;
             }
 
+            if (!p1) brickSliceDdcs(ref DDCEnable, Rate);         // Brick2 with four DDCs: slices 3 and 4 (BrickSlices.cs)
             NetworkIO.EnableRxs(DDCEnable);
             NetworkIO.EnableRxSync(0, SyncEnable);
             for (i = 0; i < 4; i++)

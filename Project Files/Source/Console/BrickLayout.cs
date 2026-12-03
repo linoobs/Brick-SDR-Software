@@ -563,6 +563,10 @@ namespace BrickSDR
             chkDxc.SetBounds(712, 3, 44, 22);
             row3.Controls.Add(chkDxc);
             chkDxc.CheckedChanged += (s, e) => brickDxClusterToggle(chkDxc.Checked);
+            chkSlices = new CheckBox { Name = "brickSlices", Text = "SL 3/4", Appearance = Appearance.Button };
+            chkSlices.SetBounds(760, 3, 50, 22);
+            row3.Controls.Add(chkSlices);
+            chkSlices.Click += (s, e) => { chkSlices.Checked = false; brickShowSlices(); };
             // --- S-meters, the second one only while RX2 runs
             cardMeter = brickCard(pnlTop);
             cardMeter.SetBounds(1094, 6, 372, 154);
@@ -701,7 +705,7 @@ namespace BrickSDR
         }
 
         private Panel pnlRx2View;
-        private CheckBox chk3D1, chk3D2;
+        private CheckBox chk3D1, chk3D2, chkSlices;
         private string Brick3DFile { get { return Path.Combine(AppDataPath, "display3d.txt"); } }
         private void brickSave3D() { try { File.WriteAllText(Brick3DFile, (chk3D1 != null && chk3D1.Checked ? "1" : "0") + (chk3D2 != null && chk3D2.Checked ? "1" : "0")); } catch { } }
         // 3D style, chosen in Setup > Display > General (0 classic = default, 1 proportional)
@@ -846,7 +850,7 @@ namespace BrickSDR
             {
                 // pan / zoom row: when the row is short the two sliders give room
                 int avail = cardOptsRow3.Width;
-                int panW = brickX(150), zoomW = brickX(130), deficit = Math.Max(0, brickX(760) - avail);
+                int panW = brickX(150), zoomW = brickX(130), deficit = Math.Max(0, brickX(814) - avail);
                 int cut = Math.Min((deficit + 1) / 2, panW - 60); panW -= cut; deficit -= cut;
                 cut = Math.Min(deficit, zoomW - 60); zoomW -= cut;
                 int xx = 0;
@@ -856,7 +860,8 @@ namespace BrickSDR
                 foreach (Control zc in new Control[] { radDisplayZoom05, radDisplayZoom1x, radDisplayZoom2x, radDisplayZoom4x, btnDisplayZTB }) { put(zc, brickX(44)); xx += brickX(3); }
                 xx += brickX(3);
                 put(chk3D1, brickX(40)); xx += brickX(4);
-                put(chkDxc, brickX(44));
+                put(chkDxc, brickX(44)); xx += brickX(4);
+                put(chkSlices, brickX(50));
             }
             brickMeterW = meterW;
             brickLayoutMeters(meterW);
@@ -2222,6 +2227,7 @@ namespace BrickSDR
         {
             if (!brickMuteRestored && !initializing && !IsSetupFormNull) brickRestoreMuteAll();
             brickHideDigitalSettings();
+            try { brickSliceTick(); } catch { }
             // one TX tag (VFO A or B) must always be on: with both off the RX2 DDC frequency is never sent to the radio (a saved state
             // from an older build could have both off)
             try { if (!initializing && chkVFOATX != null && chkVFOBTX != null && !chkVFOATX.Checked && !chkVFOBTX.Checked) chkVFOATX.Checked = true; } catch { }

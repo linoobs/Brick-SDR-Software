@@ -821,27 +821,38 @@ namespace BrickSDR
                             case HPSDRModel.ANAN100:
                             case HPSDRModel.ANAN10E:
                             case HPSDRModel.ANAN100B:
-                                int[] HermesE_Function = new int[32]
+                                // Brick-SDR: Rx2 / Rx3 (ports 1037 / 1038) = slices 3 and 4 of a four-DDC Brick2, streams 2 and 3 (BrickSlices.cs)
+                                int[] HermesE_Function = new int[64]
                                 {
                                     1, 1, 2, 2, 1, 2, 2, 2,     // Rx0, port 1035, Call 0
                                     0, 0, 0, 0, 0, 2, 0, 2,     // Rx0, port 1035, Call 1
                                     1, 1, 0, 0, 1, 0, 0, 0,     // Rx1, port 1036, Call 0
-                                    0, 0, 0, 0, 0, 0, 0, 0      // Rx1, port 1036, Call 1
+                                    0, 0, 0, 0, 0, 0, 0, 0,     // Rx1, port 1036, Call 1
+                                    1, 1, 1, 1, 1, 1, 1, 1,     // Rx2, port 1037, Call 0
+                                    0, 0, 0, 0, 0, 0, 0, 0,     // Rx2, port 1037, Call 1
+                                    1, 1, 1, 1, 1, 1, 1, 1,     // Rx3, port 1038, Call 0
+                                    0, 0, 0, 0, 0, 0, 0, 0      // Rx3, port 1038, Call 1
                                 };
-                                int[] HermesE_Callid = new int[32]
+                                int[] HermesE_Callid = new int[64]
                                 {
                                     0, 0, 0, 0, 0, 1, 0, 1,     // Rx0, port 1035, Call 0
                                     0, 0, 0, 0, 0, 2, 0, 2,     // Rx0, port 1035, Call 1
                                     1, 1, 1, 1, 1, 1, 1, 1,     // Rx1, port 1036, Call 0
-                                    1, 1, 1, 1, 1, 1, 1, 1      // Rx1, port 1036, Call 1
+                                    1, 1, 1, 1, 1, 1, 1, 1,     // Rx1, port 1036, Call 1
+                                    2, 2, 2, 2, 2, 2, 2, 2,     // Rx2, port 1037, Call 0
+                                    2, 2, 2, 2, 2, 2, 2, 2,     // Rx2, port 1037, Call 1
+                                    3, 3, 3, 3, 3, 3, 3, 3,     // Rx3, port 1038, Call 0
+                                    3, 3, 3, 3, 3, 3, 3, 3      // Rx3, port 1038, Call 1
                                 };
-                                int[] HermesE_nstreams = new int[2]
+                                int[] HermesE_nstreams = new int[4]
                                 {
                                     2,                          // Rx0, port 1035
-                                    1                           // Rx1, port 1036
+                                    1,                          // Rx1, port 1036
+                                    1,                          // Rx2, port 1037
+                                    1                           // Rx3, port 1038
                                 };
                                 fixed (int* pstreams = &HermesE_nstreams[0], pfunction = &HermesE_Function[0], pcallid = &HermesE_Callid[0])
-                                    LoadRouterAll((void*)0, 0, 2, 2, 8, pstreams, pfunction, pcallid);
+                                    LoadRouterAll((void*)0, 0, 4, 2, 8, pstreams, pfunction, pcallid);
                                 break;
                         }
                     }
@@ -900,27 +911,38 @@ namespace BrickSDR
                             case HPSDRModel.ANAN100:
                             case HPSDRModel.ANAN10E:
                             case HPSDRModel.ANAN100B:
-                                int[] HermesE_Function = new int[32]
+                                // Brick-SDR: Rx2 / Rx3 (ports 1037 / 1038) = slices 3 and 4 of a four-DDC Brick2, streams 2 and 3 (BrickSlices.cs)
+                                int[] HermesE_Function = new int[64]
                                 {
                                     1, 1, 2, 2, 1, 2, 2, 2,     // Rx0, port 1035, Call 0
                                     0, 0, 0, 0, 0, 2, 0, 2,     // Rx0, port 1035, Call 1
                                     1, 1, 0, 0, 1, 0, 0, 0,     // Rx1, port 1036, Call 0
-                                    0, 0, 0, 0, 0, 0, 0, 0      // Rx1, port 1036, Call 1
+                                    0, 0, 0, 0, 0, 0, 0, 0,     // Rx1, port 1036, Call 1
+                                    1, 1, 1, 1, 1, 1, 1, 1,     // Rx2, port 1037, Call 0
+                                    0, 0, 0, 0, 0, 0, 0, 0,     // Rx2, port 1037, Call 1
+                                    1, 1, 1, 1, 1, 1, 1, 1,     // Rx3, port 1038, Call 0
+                                    0, 0, 0, 0, 0, 0, 0, 0      // Rx3, port 1038, Call 1
                                 };
-                                int[] HermesE_Callid = new int[32]
+                                int[] HermesE_Callid = new int[64]
                                 {
                                     0, 0, 0, 0, 0, 1, 0, 1,     // Rx0, port 1035, Call 0
                                     0, 0, 0, 0, 0, 3, 0, 3,     // Rx0, port 1035, Call 1
                                     1, 1, 1, 1, 1, 1, 1, 1,     // Rx1, port 1036, Call 0
-                                    1, 1, 1, 1, 1, 1, 1, 1      // Rx1, port 1036, Call 1
+                                    1, 1, 1, 1, 1, 1, 1, 1,     // Rx1, port 1036, Call 1
+                                    2, 2, 2, 2, 2, 2, 2, 2,     // Rx2, port 1037, Call 0
+                                    2, 2, 2, 2, 2, 2, 2, 2,     // Rx2, port 1037, Call 1
+                                    3, 3, 3, 3, 3, 3, 3, 3,     // Rx3, port 1038, Call 0
+                                    3, 3, 3, 3, 3, 3, 3, 3      // Rx3, port 1038, Call 1
                                 };
-                                int[] HermesE_nstreams = new int[2]
+                                int[] HermesE_nstreams = new int[4]
                                 {
                                     2,                          // Rx0, port 1035
-                                    1                           // Rx1, port 1036
+                                    1,                          // Rx1, port 1036
+                                    1,                          // Rx2, port 1037
+                                    1                           // Rx3, port 1038
                                 };
                                 fixed (int* pstreams = &HermesE_nstreams[0], pfunction = &HermesE_Function[0], pcallid = &HermesE_Callid[0])
-                                    LoadRouterAll((void*)0, 0, 2, 2, 8, pstreams, pfunction, pcallid);
+                                    LoadRouterAll((void*)0, 0, 4, 2, 8, pstreams, pfunction, pcallid);
                                 break;
                             case HPSDRModel.HPSDR:
 

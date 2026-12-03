@@ -15501,8 +15501,8 @@ namespace BrickSDR
                     NetworkIO.VFOfreq(0, rx1_dds_freq_mhz, 0);
                     break;
                 default:
-                    NetworkIO.VFOfreq(0, rx1_dds_freq_mhz, 0);
-                    NetworkIO.VFOfreq(1, rx1_dds_freq_mhz, 0);
+                    if (!brickSliceOwnsDdc(0)) NetworkIO.VFOfreq(0, rx1_dds_freq_mhz, 0);     // DDC0 / DDC1 belong to the extra slices when they run (BrickSlices.cs)
+                    if (!brickSliceOwnsDdc(1)) NetworkIO.VFOfreq(1, rx1_dds_freq_mhz, 0);
                     NetworkIO.VFOfreq(2, rx1_dds_freq_mhz, 0);
                     break;
             }

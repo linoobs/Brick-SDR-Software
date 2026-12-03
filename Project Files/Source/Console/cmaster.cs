@@ -872,8 +872,8 @@ namespace BrickSDR
                                 // control bits are { MOX, Diversity_Enabled, PureSignal_Enabled }
                                 int[] Angelia_Function = new int[56] 
                                 { 
-                                    0, 0, 2, 2, 0, 2, 2, 2,     // Rx0, port 1035
-                                    0, 0, 0, 0, 0, 0, 0, 0,     // Rx1, port 1036
+                                    1, 1, 2, 2, 1, 2, 2, 2,     // Rx0, port 1035 (Brick-SDR: free DDC0 = extra slice 3 when neither diversity nor PureSignal use it)
+                                    1, 1, 0, 0, 1, 0, 0, 0,     // Rx1, port 1036 (free DDC1 = extra slice 4)
                                     1, 1, 0, 0, 1, 1, 0, 1,     // Rx2, port 1037
                                     1, 1, 1, 1, 1, 1, 1, 1,     // Rx3, port 1038
                                     1, 1, 1, 1, 1, 1, 1, 1,     // Rx4, port 1039
@@ -882,8 +882,8 @@ namespace BrickSDR
                                 };
                                 int[] Angelia_Callid = new int[56]
                                 {
-                                    0, 0, 0, 0, 0, 1, 0, 1,     // Rx0, port 1035
-                                    0, 0, 0, 0, 0, 0, 0, 0,     // Rx1, port 1036
+                                    2, 2, 0, 0, 2, 1, 0, 1,     // Rx0, port 1035 (stream 2 while free)
+                                    3, 3, 0, 0, 3, 0, 0, 0,     // Rx1, port 1036 (stream 3 while free)
                                     0, 0, 0, 0, 0, 0, 0, 0,     // Rx2, port 1037
                                     1, 1, 1, 1, 1, 1, 1, 1,     // Rx3, port 1038
                                     2, 2, 2, 2, 2, 2, 2, 2,     // Rx4, port 1039

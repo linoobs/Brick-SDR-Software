@@ -454,7 +454,7 @@ namespace BrickSDR
                     {
                         sync(false);
                         bool avail = c.BrickSlicesAvailable;
-                        note.Text = avail ? "" : "needs a 4-DDC Brick2";
+                        note.Text = !avail ? "needs a 4-receiver radio" : (b.Blocked ? "busy: diversity / PureSignal" : "");
                         if (b.On)
                         {
                             double dbm = WDSP.GetRXAMeter(b.Chan, WDSP.rxaMeterType.RXA_S_AV);

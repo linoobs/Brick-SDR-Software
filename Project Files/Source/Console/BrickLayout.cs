@@ -2227,7 +2227,13 @@ namespace BrickSDR
         {
             if (!brickMuteRestored && !initializing && !IsSetupFormNull) brickRestoreMuteAll();
             brickHideDigitalSettings();
-            try { brickSliceTick(); } catch { }
+            try
+            {
+                brickSliceTick();
+                // the slice button only works on radios with four receivers
+                if (chkSlices != null) { bool ok = BrickSlicesAvailable; if (chkSlices.Enabled != ok) chkSlices.Enabled = ok; }
+            }
+            catch { }
             // one TX tag (VFO A or B) must always be on: with both off the RX2 DDC frequency is never sent to the radio (a saved state
             // from an older build could have both off)
             try { if (!initializing && chkVFOATX != null && chkVFOBTX != null && !chkVFOATX.Checked && !chkVFOBTX.Checked) chkVFOATX.Checked = true; } catch { }

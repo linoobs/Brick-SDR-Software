@@ -20,7 +20,9 @@ namespace BrickSDR
         internal sealed class BrickSlice
         {
             public readonly int Index;              // 0 = slice 3, 1 = slice 4
-            public int Ddc { get { return 2 + Index; } }
+            public int Ddc { get { return BrickSliceKind == BrickSliceKinds.Angelia ? Index : 2 + Index; } }   // Brick2 4rx: DDC2/3, ANAN-100D class: the free DDC0/1
+            public bool Blocked;                    // DDC busy with diversity or PureSignal
+            public bool NeedFreq;                   // the DDC frequency has to be sent again (it was used by something else)
             public int Stream { get { return 2 + Index; } }
             public int Chan { get { return 2 * Stream; } }
             public bool On;
@@ -49,7 +51,34 @@ namespace BrickSDR
         private const double BrickSlicePitch = 600.0;
 
         // true when the connected board is a Brick2 with four DDCs (third MAC byte 05)
-        public bool BrickSlicesAvailable { get { return BrickHardware.SliceCapable && NetworkIO.CurrentRadioProtocol == RadioProtocol.ETH; } }
+        internal enum BrickSliceKinds { None, Hermes4, Angelia }
+
+        // None: two-receiver radio. Hermes4: Brick2 with four DDCs, the extra slices are DDC2 / DDC3 (ports 1037 / 1038).
+        // Angelia: ANAN-100D class (Brick3 included) where RX1 / RX2 run on DDC2 / DDC3 and DDC0 / DDC1 are free for the extra slices
+        internal static BrickSliceKinds BrickSliceKind
+        {
+            get
+            {
+                if (NetworkIO.CurrentRadioProtocol != RadioProtocol.ETH) return BrickSliceKinds.None;
+                if (BrickHardware.SliceCapable) return BrickSliceKinds.Hermes4;
+                switch (HardwareSpecific.Model)
+                {
+                    case HPSDRModel.ANAN100D: case HPSDRModel.ANAN200D: case HPSDRModel.ORIONMKII: case HPSDRModel.ANAN7000D:
+                    case HPSDRModel.ANAN8000D: case HPSDRModel.ANAN_G2: case HPSDRModel.ANAN_G2_1K: case HPSDRModel.ANVELINAPRO3:
+                        return BrickSliceKinds.Angelia;
+                }
+                return BrickSliceKinds.None;
+            }
+        }
+
+        public bool BrickSlicesAvailable { get { return BrickSliceKind != BrickSliceKinds.None; } }
+
+        // true while a running slice uses this DDC (the stock code must not write the RX1 frequency into it)
+        internal bool brickSliceOwnsDdc(int ddc)
+        {
+            foreach (BrickSlice b in brickSlices) if (b.On && !b.Blocked && b.Ddc == ddc) return true;
+            return false;
+        }
 
         private string BrickSliceFile { get { return Path.Combine(AppDataPath, "slices.txt"); } }
 
@@ -159,12 +188,18 @@ namespace BrickSDR
         // called from UpdateDDCs: adds the DDCs of the running slices (Protocol 2, four-DDC board)
         private void brickSliceDdcs(ref int ddcEnable, int[] rate)
         {
-            if (!BrickSlicesAvailable) return;
+            BrickSliceKinds kind = BrickSliceKind;
+            if (kind == BrickSliceKinds.None) return;
+            // on the ANAN-100D class DDC0 / DDC1 carry diversity and the PureSignal feedback: the slices step aside then
+            bool busy = kind == BrickSliceKinds.Angelia && (Diversity2 || (_mox && psform.PSEnabled));
             foreach (BrickSlice b in brickSlices)
             {
-                if (!b.On) continue;
+                bool was = b.Blocked;
+                b.Blocked = b.On && busy;
+                if (was && !b.Blocked) b.NeedFreq = true;
+                if (!b.On || b.Blocked) continue;
                 ddcEnable |= 1 << b.Ddc;
-                rate[b.Ddc] = rate[0] != 0 ? rate[0] : SampleRateRX1;       // one rate for all DDCs: the one of DDC0
+                rate[b.Ddc] = kind == BrickSliceKinds.Hermes4 && rate[0] != 0 ? rate[0] : SampleRateRX1;    // Brick2 4rx: one rate for all DDCs, the one of DDC0
             }
         }
 
@@ -209,7 +244,7 @@ namespace BrickSDR
 
         private void brickSliceFreq(BrickSlice b)
         {
-            if (!b.On || !BrickSlicesAvailable) return;
+            if (!b.On || b.Blocked || !BrickSlicesAvailable) return;
             NetworkIO.VFOfreq(b.Ddc, brickSliceDdcMHz(b), 0);
         }
 
@@ -303,6 +338,7 @@ namespace BrickSDR
             {
                 if (!b.On) continue;
                 if (!avail) { b.On = false; continue; }     // radio changed
+                if (b.NeedFreq && !b.Blocked) { b.NeedFreq = false; brickSliceFreq(b); }
                 if (_mox != b.Silenced)
                 {
                     b.Silenced = _mox;

@@ -505,6 +505,7 @@
     <Compile Include="BrickUpdate.cs" />
     <Compile Include="BrickCluster.cs" />
     <Compile Include="BrickSlices.cs" />
+    <Compile Include="BrickSliceWindow.cs" />
     <Compile Include="BrickClusterDraw.cs" />
     <Compile Include="BrickRadeCore.cs" />
     <Compile Include="BrickRade.cs" />

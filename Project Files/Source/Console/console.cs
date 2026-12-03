@@ -2713,6 +2713,7 @@ namespace BrickSDR
 
             shutdownLogStringToPath("Before brickDigitalShutdown()");
             try { brickDigitalShutdown(); } catch { }
+            try { brickSlicesShutdown(); } catch { }
 
             shutdownLogStringToPath("Before recorder/player stops");
             ARP.StopRecord(out _);

@@ -37,6 +37,8 @@ namespace BrickSDR
             public double FLo = 100, FHi = 2900;    // passband relative to the DDC centre (for the picture)
             public Rectangle Win;                   // window position and size
             public bool WinOpen;
+            public double StepMHz = 0.001;          // step of the mouse wheel and of the frequency field
+            public readonly double[] BandMem = new double[12];   // last frequency per band (0 = none)
             public BrickSlice(int i) { Index = i; }
         }
 
@@ -82,6 +84,7 @@ namespace BrickSDR
                         s.Win = new Rectangle(x, y, w, ht);
                         s.WinOpen = p[13] == "1";
                     }
+                    if (s.Mode <= 1) s.Mode = brickSliceSideband(s.FreqMHz);
                 }
             }
             catch { }
@@ -210,10 +213,48 @@ namespace BrickSDR
             NetworkIO.VFOfreq(b.Ddc, brickSliceDdcMHz(b), 0);
         }
 
+        // amateur bands: name, lower edge, upper edge, starting frequency (MHz)
+        internal static readonly string[] BrickSliceBandNames = { "160 m", "80 m", "60 m", "40 m", "30 m", "20 m", "17 m", "15 m", "12 m", "10 m", "6 m" };
+        private static readonly double[][] BrickSliceBandData =
+        {
+            new[] { 1.800, 2.000, 1.850 }, new[] { 3.500, 4.000, 3.700 }, new[] { 5.250, 5.450, 5.357 }, new[] { 7.000, 7.300, 7.100 },
+            new[] { 10.100, 10.150, 10.120 }, new[] { 14.000, 14.350, 14.200 }, new[] { 18.068, 18.168, 18.100 }, new[] { 21.000, 21.450, 21.200 },
+            new[] { 24.890, 24.990, 24.950 }, new[] { 28.000, 29.700, 28.500 }, new[] { 50.000, 54.000, 50.150 }
+        };
+
+        internal static int brickSliceBandOf(double mhz)
+        {
+            for (int i = 0; i < BrickSliceBandData.Length; i++)
+                if (mhz >= BrickSliceBandData[i][0] && mhz <= BrickSliceBandData[i][1]) return i;
+            return -1;
+        }
+
+        // the usual sideband: LSB below 10 MHz, USB from 10 MHz up and on 60 m
+        internal static int brickSliceSideband(double mhz)
+        {
+            if (mhz >= 5.25 && mhz <= 5.45) return 1;
+            return mhz < 10.0 ? 0 : 1;
+        }
+
+        internal void brickSliceSetBand(BrickSlice b, int band)
+        {
+            if (band < 0 || band >= BrickSliceBandData.Length) return;
+            double f = b.BandMem[band] > 0 ? b.BandMem[band] : BrickSliceBandData[band][2];
+            brickSliceSetFreq(b, f);
+        }
+
         internal void brickSliceSetFreq(BrickSlice b, double mhz, bool saveNow = true)
         {
             mhz = Math.Max(0.01, Math.Min(55.0, mhz));
             b.FreqMHz = mhz;
+            int band = brickSliceBandOf(mhz);
+            if (band >= 0) b.BandMem[band] = mhz;
+            // LSB / USB follow the band; other modes (CW, AM, FM ...) are the user's choice and stay
+            if (b.Mode <= 1)
+            {
+                int sb = brickSliceSideband(mhz);
+                if (sb != b.Mode) { b.Mode = sb; brickSliceFilter(b); }
+            }
             brickSliceFreq(b);
             if (saveNow) brickSlicesSave();
         }

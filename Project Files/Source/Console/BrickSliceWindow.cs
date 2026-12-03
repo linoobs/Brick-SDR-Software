@@ -46,7 +46,15 @@ namespace BrickSDR
                 SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
                 BackColor = Color.Black;
                 Cursor = Cursors.Cross;
-                MouseWheel += (s, e) => zoom(e.Delta > 0 ? 1.4 : 1 / 1.4);
+                TabStop = true;
+                MouseEnter += (s, e) => { Form f = FindForm(); if (f != null && Form.ActiveForm == f) Focus(); };     // the wheel goes to the view under the mouse
+                // wheel = tune by the step of the window, Ctrl + wheel = zoom
+                MouseWheel += (s, e) =>
+                {
+                    if ((ModifierKeys & Keys.Control) != 0) { zoom(e.Delta > 0 ? 1.4 : 1 / 1.4); return; }
+                    int notches = Math.Max(1, Math.Abs(e.Delta) / 120);
+                    c.brickSliceSetFreq(b, b.FreqMHz + Math.Sign(e.Delta) * notches * b.StepMHz);
+                };
             }
 
             private int plotW { get { return Math.Max(16, Width - LeftMargin); } }
@@ -315,7 +323,7 @@ namespace BrickSDR
             private readonly BrickSliceView view;
             private BrickBtn on, mute, bA, bB, auto;
             private BrickNum freq, vol, pan, dbLo, dbHi;
-            private BrickDropDown mode, step;
+            private BrickDropDown mode, step, band;
             private Label meter, note;
             private readonly Timer timer = new Timer { Interval = 40 };
             private bool syncing;
@@ -346,27 +354,31 @@ namespace BrickSDR
                 on = new BrickBtn { Text = "ON", Left = 8, Top = 8, Width = 52, Height = 28 };
                 on.Click += (s, e) => { if (syncing) return; c.brickSliceToggle(b); };
                 top.Controls.Add(on);
-                freq = new BrickNum { Left = 66, Top = 10, Width = 130, Height = 24, Minimum = 0.01m, Maximum = 55m, Increment = 0.001m, DecimalPlaces = 5, Value = (decimal)b.FreqMHz };
+                band = new BrickDropDown { Left = 66, Top = 10, Width = 70, Height = 24 };
+                band.Items.AddRange(BrickSliceBandNames);
+                band.SelectedChanged += (s, e) => { if (!syncing && band.SelectedIndex >= 0) c.brickSliceSetBand(b, band.SelectedIndex); };
+                top.Controls.Add(band);
+                freq = new BrickNum { Left = 142, Top = 10, Width = 130, Height = 24, Minimum = 0.01m, Maximum = 55m, Increment = 0.001m, DecimalPlaces = 5, Value = (decimal)b.FreqMHz };
                 freq.ValueChanged += (s, e) => { if (!syncing) c.brickSliceSetFreq(b, (double)freq.Value, false); };
                 top.Controls.Add(freq);
-                step = new BrickDropDown { Left = 202, Top = 10, Width = 66, Height = 24 };
+                step = new BrickDropDown { Left = 278, Top = 10, Width = 66, Height = 24 };
                 step.Items.AddRange(StepNames); step.SelectedIndex = 2; freq.Increment = StepMHz[2];
-                step.SelectedChanged += (s, e) => { if (step.SelectedIndex >= 0) freq.Increment = StepMHz[step.SelectedIndex]; };
+                step.SelectedChanged += (s, e) => { if (step.SelectedIndex >= 0) { freq.Increment = StepMHz[step.SelectedIndex]; b.StepMHz = (double)StepMHz[step.SelectedIndex]; } };
                 top.Controls.Add(step);
-                bA = new BrickBtn { Text = "= A", Left = 274, Top = 8, Width = 40, Height = 28 };
+                bA = new BrickBtn { Text = "= A", Left = 350, Top = 8, Width = 40, Height = 28 };
                 bA.Click += (s, e) => c.brickSliceSetFreq(b, c.VFOAFreq);
-                bB = new BrickBtn { Text = "= B", Left = 318, Top = 8, Width = 40, Height = 28 };
+                bB = new BrickBtn { Text = "= B", Left = 394, Top = 8, Width = 40, Height = 28 };
                 bB.Click += (s, e) => c.brickSliceSetFreq(b, c.VFOBFreq);
                 top.Controls.Add(bA); top.Controls.Add(bB);
-                mode = new BrickDropDown { Left = 366, Top = 10, Width = 64, Height = 24 };
+                mode = new BrickDropDown { Left = 440, Top = 10, Width = 62, Height = 24 };
                 mode.Items.AddRange(BrickSliceModes); mode.SelectedIndex = b.Mode;
                 mode.SelectedChanged += (s, e) => { if (syncing || mode.SelectedIndex < 0) return; b.Mode = mode.SelectedIndex; c.brickSliceFilter(b); c.brickSliceFreq(b); c.brickSlicesSave(); };
                 top.Controls.Add(mode);
-                top.Controls.Add(new Label { Text = "Vol", Left = 440, Top = 14, AutoSize = true, ForeColor = cMuted });
-                vol = new BrickNum { Left = 462, Top = 10, Width = 84, Height = 24, Minimum = 0, Maximum = 100, Increment = 5, Value = b.Volume };
+                top.Controls.Add(new Label { Text = "Vol", Left = 510, Top = 14, AutoSize = true, ForeColor = cMuted });
+                vol = new BrickNum { Left = 530, Top = 10, Width = 82, Height = 24, Minimum = 0, Maximum = 100, Increment = 5, Value = b.Volume };
                 vol.ValueChanged += (s, e) => { if (syncing) return; b.Volume = (int)vol.Value; c.brickSliceGain(b); c.brickSlicesSave(); };
                 top.Controls.Add(vol);
-                mute = new BrickBtn { Text = "Mute", Left = 552, Top = 8, Width = 58, Height = 28 };
+                mute = new BrickBtn { Text = "Mute", Left = 618, Top = 8, Width = 58, Height = 28 };
                 mute.Click += (s, e) => { if (syncing) return; b.Mute = !b.Mute; c.brickSliceGain(b); c.brickSlicesSave(); };
                 top.Controls.Add(mute);
 
@@ -385,9 +397,9 @@ namespace BrickSDR
                 dbHi = new BrickNum { Left = 340, Top = 42, Width = 84, Height = 24, Minimum = -200, Maximum = 20, Increment = 5, Value = b.DbHi };
                 dbHi.ValueChanged += (s, e) => { if (syncing) return; b.Auto = false; b.DbHi = (int)dbHi.Value; };
                 top.Controls.Add(dbHi);
-                meter = new Label { Left = 440, Top = 46, Width = 300, Height = 20, ForeColor = cMuted };
+                meter = new Label { Left = 440, Top = 46, Width = 150, Height = 20, ForeColor = cMuted };
                 top.Controls.Add(meter);
-                note = new Label { Left = 616, Top = 14, Width = 140, Height = 20, ForeColor = cMuted };
+                note = new Label { Left = 596, Top = 46, Width = 160, Height = 20, ForeColor = cMuted };
                 top.Controls.Add(note);
 
                 timer.Tick += (s, e) => onTick();
@@ -421,6 +433,8 @@ namespace BrickSDR
                     decimal f = (decimal)Math.Round(b.FreqMHz, 5);
                     if (freq.Value != f) freq.Value = f;
                     if (mode.SelectedIndex != b.Mode) mode.SelectedIndex = b.Mode;
+                    int bd = brickSliceBandOf(b.FreqMHz);
+                    if (bd >= 0 && band.SelectedIndex != bd) band.SelectedIndex = bd;
                     if (vol.Value != b.Volume) vol.Value = b.Volume;
                     if (pan.Value != b.Pan) pan.Value = b.Pan;
                     if (dbLo.Value != b.DbLo) dbLo.Value = b.DbLo;

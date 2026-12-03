@@ -47,6 +47,9 @@ namespace BrickSDR
         // The transmit audio level has no control in the window: it is full scale (0 dB), enough for the TX leveler to saturate, so the main Drive slider sets the power as it does in CW.
         private double _ftLevel = 0;            // dB, digital.txt "ftlevel"
         private bool _ftAuto = true;
+        // The kind of CQ the window and Auto CQ call (Setup - General - DIGI MODES - FT8/FT4): 0 plain CQ, 1 CQ DX, 2 CQ continent, 3 CQ own country, 4 CQ with a code of your own
+        private int _ftCqMode;                      // digital.txt "ftcqmode"
+        private string _ftCqArg = "EU";             // the continent (mode 2) or the code (mode 4), digital.txt "ftcqarg"
         private volatile bool _ftRobot;             // Auto CQ: calls CQ, answers callers, logs and starts again until the timer ends
         internal int _ftRobotMinutes = 60;          // digital.txt "ftrobotmin"
         private DateTime _ftRobotEnd, _ftRobotNext;
@@ -127,12 +130,14 @@ namespace BrickSDR
             ftDropDecoder();
             _ftMode = mode;
             ftApplyDial();
+            ftSliceDialAll();                                                                // the slices that decode follow FT8 <-> FT4
             _digiOpenKey = mode;
             digiSaveSettings();
         }
 
         internal void brickFtClose()
         {
+            ftSliceRelease();
             ftShowAllReceivers();
             ftDualRelease();
             _ftRobot = false;
@@ -147,6 +152,7 @@ namespace BrickSDR
         // the window is gone for another one (or the mode no longer fits)
         private void ftRelease()
         {
+            ftSliceRelease();
             ftShowAllReceivers();
             ftDualRelease();
             _ftRobot = false;
@@ -233,7 +239,7 @@ namespace BrickSDR
             public readonly HashSet<string> Seen = new HashSet<string>();
             public long SeenPeriod = long.MinValue;
         }
-        private readonly FtChan[] _ftChans = { new FtChan { Rx = 0 }, new FtChan { Rx = 1 } };
+        private readonly FtChan[] _ftChans = { new FtChan { Rx = 0 }, new FtChan { Rx = 1 }, new FtChan { Rx = 2 }, new FtChan { Rx = 3 } };   // 2 and 3: the extra slices 3 and 4 (BrickSlices.cs)
 
         // Dual RX: the other receiver is decoded too (the stations of both go into the one window, each marked with its band)
         private bool _ftDual;
@@ -390,6 +396,7 @@ namespace BrickSDR
 
         private bool ftChanUsable(int rx)
         {
+            if (rx >= 2) return FtSliceActive(rx - 2) && brickSlices[rx - 2].On && !brickSlices[rx - 2].Blocked && BrickSlicesAvailable;   // an extra slice, decoded when its RX3 / RX4 button is on
             if (rx == _digiRx) return true;
             if (!_ftDual) return false;
             return rx == 1 ? (RX2Enabled && _rx2_dsp_mode == DSPMode.DIGU) : _rx1_dsp_mode == DSPMode.DIGU;
@@ -410,6 +417,7 @@ namespace BrickSDR
         // the receiver the transmission goes out on: its VFO transmits (VFO A for RX1, VFO B for RX2)
         private void ftSelectTxRx(int rx)
         {
+            if (rx > 1) return;                                                              // the slices never transmit
             if (rx == _digiRx && (rx == 0 || chkVFOBTX.Checked)) return;
             if (_ftTxActive) return;
             _digiRx = rx;
@@ -435,7 +443,7 @@ namespace BrickSDR
                     double into = now - slot * T;
                     _ftSlotPos = into;
                     bool anyAudio = false;
-                    for (int rx = 0; rx < 2; rx++)
+                    for (int rx = 0; rx < _ftChans.Length; rx++)
                     {
                         FtChan ch = _ftChans[rx];
                         bool want = ftChanUsable(rx);
@@ -554,7 +562,7 @@ namespace BrickSDR
                 s = p;
             }
             string md = mode; bool pf = prefix;
-            double dial = ch.Rx == 1 ? VFOBFreq : VFOAFreq;                          // the frequency of the receiver now (the band mark of its stations)
+            double dial = ch.Rx >= 2 ? brickSlices[ch.Rx - 2].FreqMHz : (ch.Rx == 1 ? VFOBFreq : VFOAFreq);    // the frequency of the receiver now (the band mark of its stations)
             Task.Run(() => ftDecode(ch, dial, s, outRate, period, md, pf));
         }
 
@@ -586,7 +594,7 @@ namespace BrickSDR
                     _ftRows.Enqueue(row);
                 }
                 ftTrackClock(rows);
-                if (rows.Count > 0) BeginInvoke(new Action(() => { foreach (var r in rows) { ftLearnGrid(r.Text); ftNoteCq(r.Text, r.Snr, period % 2 == 0, r.Hz, ch.Rx); ftAutoSequence(r.Text, r.Snr, period % 2 == 0, r.Hz, false, ch.Rx); } ftPskAdd(rows, period, mode, dialMHz); }));
+                if (rows.Count > 0) BeginInvoke(new Action(() => { foreach (var r in rows) { ftLearnGrid(r.Text); if (ch.Rx >= 2) continue; ftNoteCq(r.Text, r.Snr, period % 2 == 0, r.Hz, ch.Rx); ftAutoSequence(r.Text, r.Snr, period % 2 == 0, r.Hz, false, ch.Rx); }   /* slices only listen: no answers, no Auto CQ */ ftPskAdd(rows, period, mode, dialMHz); }));
             }
             catch (Exception ex) { _ftStatus = "Decoder: " + ex.Message; }
         }
@@ -631,7 +639,7 @@ namespace BrickSDR
                 {
                     case 4: return h + " RR73";
                     case 5: return h + " 73";
-                    case 0: return "CQ " + my + " " + g;
+                    case 0: return FtCqHead() + my + " " + g;
                     default: return h;
                 }
             }
@@ -642,8 +650,45 @@ namespace BrickSDR
                 case 3: return dx.Length > 0 ? dx + " " + my + " R" + rs : "";
                 case 4: return dx.Length > 0 ? dx + " " + my + " RR73" : "";
                 case 5: return dx.Length > 0 ? dx + " " + my + " 73" : "";
-                default: return "CQ " + my + " " + g;
+                default: return FtCqHead() + my + " " + g;
             }
+        }
+
+        // ---- the kind of CQ: "CQ ", or "CQ DX " / "CQ EU " / "CQ DL " (only stations of that region should answer) ----
+        internal int FtCqMode { get { return _ftCqMode; } set { _ftCqMode = Math.Max(0, Math.Min(4, value)); digiSaveSettings(); if (_ftPane != null) _ftPane.Refresh2(); } }
+        internal string FtCqArg { get { return _ftCqArg; } set { string a = (value ?? "").Trim().ToUpperInvariant(); if (a.Length == 0 || a.Length > 4) return; _ftCqArg = a; digiSaveSettings(); if (_ftPane != null) _ftPane.Refresh2(); } }
+
+        // the code of the CQ ("" = plain), valid for FT8: 1 to 4 letters, or 3 digits
+        internal string FtCqWord()
+        {
+            string w = "";
+            switch (_ftCqMode)
+            {
+                case 1: w = "DX"; break;
+                case 2: w = _ftCqArg; break;
+                case 3:
+                    try
+                    {
+                        CountryData.PrefixData d = CountryData.GetCallsignData(_digiMyCall);
+                        if (d != null && !string.IsNullOrEmpty(d.CountryCode)) w = d.CountryCode.Trim().ToUpperInvariant();
+                    }
+                    catch { }
+                    break;
+                case 4: w = _ftCqArg; break;
+            }
+            if (w.Length == 0) return "";
+            bool letters = w.Length <= 4 && w.All(ch => ch >= 'A' && ch <= 'Z');
+            bool digits = w.Length == 3 && w.All(char.IsDigit);
+            return letters || digits ? w : "";
+        }
+
+        internal string FtMyCallText { get { return _digiMyCall; } }
+        internal string FtCqHead() { string w = FtCqWord(); return w.Length > 0 ? "CQ " + w + " " : "CQ "; }
+
+        // the own continent from the call sign table ("" when the table doesn't know the call)
+        internal string FtMyContinent()
+        {
+            try { CountryData.PrefixData d = CountryData.GetCallsignData(_digiMyCall); return d != null && d.Continent != null ? d.Continent.Trim().ToUpperInvariant() : ""; } catch { return ""; }
         }
 
         // a call that packs into a standard FT8 message: [prefix]digit suffix, optionally /P or /R
@@ -1071,6 +1116,7 @@ namespace BrickSDR
         internal void FtPick(FtRow row, bool enable)
         {
             if (row.Sent) return;
+            if (row.Rx >= 2) { _ftStatus = "Slice " + (row.Rx + 1) + " only listens: tune RX1 or RX2 to " + (row.Band.Length > 0 ? row.Band : "that band") + " to answer"; return; }
             if (_ftDual) ftSelectTxRx(row.Rx);                                               // Dual RX: the transmission follows the band of the station
             if (FtIsBlocked(row)) { _ftStatus = row.Sender + " is not answered (" + FtBlockReason(row) + ")"; return; }
             string[] t = row.Text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);

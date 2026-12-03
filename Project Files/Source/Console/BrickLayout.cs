@@ -930,6 +930,7 @@ namespace BrickSDR
                 ptbAF_Scroll(this, EventArgs.Empty);
             }
             chkMUT.Invalidate();
+            brickSliceMuteSync();
             brickSaveMuteAll();
         }
 

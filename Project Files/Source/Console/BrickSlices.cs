@@ -22,6 +22,7 @@ namespace BrickSDR
             public readonly int Index;              // 0 = slice 3, 1 = slice 4
             public int Ddc { get { return BrickSliceKind == BrickSliceKinds.Angelia ? Index : 2 + Index; } }   // Brick2 4rx: DDC2/3, ANAN-100D class: the free DDC0/1
             public bool Blocked;                    // DDC busy with diversity or PureSignal
+            public bool FtWide;                     // FT8 / FT4 decoding: USB with 100..3100 Hz
             public bool NeedFreq;                   // the DDC frequency has to be sent again (it was used by something else)
             public int Stream { get { return 2 + Index; } }
             public int Chan { get { return 2 * Stream; } }
@@ -181,7 +182,7 @@ namespace BrickSDR
             for (int i = 0; i < 2; i++)
             {
                 try { if (brickSliceWins[i] != null && !brickSliceWins[i].IsDisposed) { brickSliceWins[i].Dispose(); } } catch { }
-                try { cmaster.SetRunPanadapter(brickSlices[i].Stream, false); } catch { }
+                try { cmaster.SetRunPanadapter(brickSlices[i].Stream, false); cmaster.SetSliceMix(i, 0); } catch { }
             }
         }
 
@@ -219,7 +220,7 @@ namespace BrickSDR
             switch (b.Mode)
             {
                 case 0: mode = DSPMode.LSB; lo = -2900; hi = -100; break;
-                case 1: mode = DSPMode.USB; lo = 100; hi = 2900; break;
+                case 1: mode = DSPMode.USB; lo = 100; hi = b.FtWide ? 3100 : 2900; break;
                 case 2: mode = DSPMode.CWL; lo = -BrickSlicePitch - 250; hi = -BrickSlicePitch + 250; break;
                 case 3: mode = DSPMode.CWU; lo = BrickSlicePitch - 250; hi = BrickSlicePitch + 250; break;
                 case 4: mode = DSPMode.AM; lo = -4500; hi = 4500; break;
@@ -237,9 +238,72 @@ namespace BrickSDR
 
         private void brickSliceGain(BrickSlice b)
         {
+            double g = b.Mute ? 0.0 : 0.01 * b.Volume;
+            bool tapped = false;
+            try { tapped = KDigi.KDigiRxActive(2 + b.Index) != 0; } catch { }
             WDSP.SetRXAPanelRun(b.Chan, true);
-            WDSP.SetRXAPanelGain1(b.Chan, b.Mute ? 0.0 : 0.01 * b.Volume);
+            // while the FT8 / FT4 decoder reads the slice, WDSP's gain stays at unity and the volume is applied after the tap (as for RX1 / RX2)
+            WDSP.SetRXAPanelGain1(b.Chan, tapped ? 1.0 : g);
+            try { KDigi.KDigiRxSetAF(2 + b.Index, (float)(tapped ? g : 1.0)); } catch { }
             WDSP.SetRXAPanelPan(b.Chan, 0.5 + b.Pan / 200.0);
+        }
+
+        // ---- FT8 / FT4 decoding of the slices: the RX3 / RX4 buttons of the FT window (BrickFt.cs, BrickFtPane.cs) ----
+        private readonly bool[] _ftSliceOn = new bool[2];
+        internal bool FtSliceActive(int i) { return i >= 0 && i < 2 && _ftSliceOn[i]; }
+
+        internal void FtSliceOn(int i, bool on)
+        {
+            if (i < 0 || i > 1 || _ftSliceOn[i] == on) return;
+            brickSlicesLoad();
+            BrickSlice b = brickSlices[i];
+            if (on && !BrickSlicesAvailable) { if (_ftPane != null) _ftPane.Refresh2(); return; }
+            _ftSliceOn[i] = on;
+            b.FtWide = on;
+            if (on)
+            {
+                b.Mode = 1;                                         // USB, the decoder wants the audio of USB
+                ftSliceDial(i);
+                if (!b.On) { b.On = true; brickSliceApply(b); }
+                else { brickSliceFilter(b); brickSliceFreq(b); }
+                _ftStatus = "Slice " + (i + 3) + " is decoded too (listen only)";
+            }
+            else
+            {
+                brickSliceFilter(b);
+                BeginInvoke(new Action(() => brickSliceGain(b)));
+            }
+            brickSlicesSave();
+        }
+
+        // the slice on the FT8 / FT4 dial frequency of the band it is on
+        private void ftSliceDial(int i)
+        {
+            try
+            {
+                BrickSlice b = brickSlices[i];
+                Band band = BandByFreq(b.FreqMHz, -1, current_region);
+                double[] f;
+                if (brickDigiFreq.TryGetValue(band, out f)) brickSliceSetFreq(b, f[_ftMode == "FT4" ? 1 : 0], false);
+            }
+            catch { }
+        }
+
+        private void ftSliceDialAll()
+        {
+            for (int i = 0; i < 2; i++) if (_ftSliceOn[i]) { ftSliceDial(i); brickSlicesSave(); }
+        }
+
+        // the FT window closes: the slices stay as they are but are no longer decoded
+        private void ftSliceRelease()
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                if (!_ftSliceOn[i]) continue;
+                _ftSliceOn[i] = false;
+                brickSlices[i].FtWide = false;
+                try { brickSliceFilter(brickSlices[i]); } catch { }
+            }
         }
 
         private void brickSliceFreq(BrickSlice b)
@@ -285,7 +349,7 @@ namespace BrickSDR
             int band = brickSliceBandOf(mhz);
             if (band >= 0) b.BandMem[band] = mhz;
             // LSB / USB follow the band; other modes (CW, AM, FM ...) are the user's choice and stay
-            if (b.Mode <= 1)
+            if (b.Mode <= 1 && !b.FtWide)
             {
                 int sb = brickSliceSideband(mhz);
                 if (sb != b.Mode) { b.Mode = sb; brickSliceFilter(b); }
@@ -309,8 +373,7 @@ namespace BrickSDR
             {
                 cmaster.SetXcmInrate(b.Stream, rate);
                 b.AppliedRate = rate;
-                cmaster.SetAAudioMixState((void*)0, 0, b.Chan, true);
-                cmaster.SetAAudioMixWhat((void*)0, 0, b.Chan, true);
+                cmaster.SetSliceMix(b.Index, 1);            // the audio is added to RX1 (VAC 1 and the main output), no mixer input of its own
                 brickSliceFilter(b);
                 WDSP.SetRXAAGCMode(b.Chan, AGCMode.MED);
                 WDSP.SetRXAAGCTop(b.Chan, 80.0);
@@ -323,14 +386,22 @@ namespace BrickSDR
             }
             else
             {
+                cmaster.SetSliceMix(b.Index, 0);
                 WDSP.SetChannelState(b.Chan, 0, 1);
                 UpdateDDCs(rx2_enabled);
             }
         }
 
+        // the slices are mixed into the RX1 audio after WDSP, so the MUTE button (and "mute all", right click) has to silence them itself
+        internal void brickSliceMuteSync()
+        {
+            try { cmaster.SetSliceMute(chkMUT != null && (chkMUT.Checked || brickMuteAll) ? 1 : 0); } catch { }
+        }
+
         // from brickTick: follows TX (slices are silent while transmitting) and a change of the RX1 rate
         private unsafe void brickSliceTick()
         {
+            brickSliceMuteSync();
             if (!brickSlicesRestored && !initializing && Visible) brickSlicesRestoreWindows();
             if (!brickSlicesLoaded) return;
             bool avail = BrickSlicesAvailable;

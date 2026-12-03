@@ -34,6 +34,85 @@ Christos Nikolaou can be reached by email at : sv1eia@gmail.com
 pipe pip  = {0};
 PIPE ppip = &pip;
 
+/********************************************************************************************************
+*   Brick-SDR: extra slices (receivers 3 and 4 = streams 2 and 3).                                      *
+*   Their audio is not sent to the main mixer or to a VAC of their own: each block is queued here and   *
+*   added to the audio of RX1 (stream 0) in xpipe(), so it is heard wherever RX1 is heard (VAC 1, the   *
+*   main output, TCI, recorder) without any change of the mixers.                                       *
+********************************************************************************************************/
+#define SLICE_COUNT		(2)
+#define SLICE_RING		(8)
+static double*          slice_ring[SLICE_COUNT][SLICE_RING];
+static int              slice_head[SLICE_COUNT], slice_count[SLICE_COUNT];
+static volatile LONG    slice_on[SLICE_COUNT];
+static volatile LONG    slice_mute = 0;                                  /* MUTE of RX1 / mute all: the slices are silent too */
+static CRITICAL_SECTION slice_cs;
+static volatile LONG    slice_init = 0;
+
+static void slice_setup()
+{
+	int s, i;
+	if (_InterlockedCompareExchange(&slice_init, 1, 0) != 0) return;
+	InitializeCriticalSectionAndSpinCount(&slice_cs, 2500);
+	for (s = 0; s < SLICE_COUNT; s++)
+		for (i = 0; i < SLICE_RING; i++)
+			slice_ring[s][i] = (double *) malloc0 (getbuffsize (pcm->cmMAXAudioRate) * sizeof (complex));
+}
+
+PORT void SetSliceMute(int mute)
+{
+	_InterlockedExchange(&slice_mute, mute != 0);
+}
+
+PORT void SetSliceMix(int slice, int on)
+{
+	if (slice < 0 || slice >= SLICE_COUNT) return;
+	slice_setup();
+	EnterCriticalSection(&slice_cs);
+	slice_head[slice] = 0;
+	slice_count[slice] = 0;
+	_InterlockedExchange(&slice_on[slice], on != 0);
+	LeaveCriticalSection(&slice_cs);
+}
+
+// slice audio produced (streams 2 and 3)
+static void slice_push(int slice, double* buff, int nsamples)
+{
+	int pos;
+	if (slice < 0 || slice >= SLICE_COUNT || !_InterlockedAnd(&slice_on[slice], 1) || !slice_init) return;
+	EnterCriticalSection(&slice_cs);
+	if (slice_count[slice] == SLICE_RING)								// too much waiting: drop the oldest block
+	{
+		slice_head[slice] = (slice_head[slice] + 1) % SLICE_RING;
+		slice_count[slice]--;
+	}
+	pos = (slice_head[slice] + slice_count[slice]) % SLICE_RING;
+	memcpy(slice_ring[slice][pos], buff, nsamples * sizeof(complex));
+	slice_count[slice]++;
+	LeaveCriticalSection(&slice_cs);
+}
+
+// added to the audio of RX1
+static void slice_add_to_rx1(double* buff, int nsamples)
+{
+	int s, j;
+	if (!slice_init) return;
+	for (s = 0; s < SLICE_COUNT; s++)
+	{
+		if (!_InterlockedAnd(&slice_on[s], 1)) continue;
+		EnterCriticalSection(&slice_cs);
+		if (slice_count[s] > 0)
+		{
+			double* src = slice_ring[s][slice_head[s]];
+			if (!_InterlockedAnd(&slice_mute, 1))
+				for (j = 0; j < 2 * nsamples; j++) buff[j] += src[j];
+			slice_head[s] = (slice_head[s] + 1) % SLICE_RING;
+			slice_count[s]--;
+		}
+		LeaveCriticalSection(&slice_cs);
+	}
+}
+
 void create_spc0()
 {
 	int i;
@@ -212,6 +291,7 @@ void xpipe (int stream, int pos, double** buffs)
 			}
 			else xkdigi_rx_af(rx, buffs[0]);											// the AF level of a receiver whose audio the digital decoders read: applied after their copy (kdigi.c)
 			xkdigi_preview(rx, buffs[0]);														// Kainos: a module's preview, heard with RX1 (kdigi.c)
+			slice_add_to_rx1(buffs[0], pcm->rcvr[rx].ch_outsize);								// Brick-SDR: audio of the extra slices 3 and 4 (after the decoders' copy)
 			memcpy (ppip->rbuff[rx], buffs[0], pcm->rcvr[rx].ch_outsize * sizeof (complex));
 			for (i = 1; i < pcm->cmSubRCVR; i++)
 				for (j = 0; j < 2 * pcm->rcvr[rx].ch_outsize; j++)
@@ -248,6 +328,7 @@ void xpipe (int stream, int pos, double** buffs)
 				}
 			}
 			else xkdigi_rx_af(rx, buffs[0]);
+			if (rx == 2 || rx == 3) slice_push(rx - 2, buffs[0], pcm->rcvr[rx].ch_outsize);		// Brick-SDR: slices 3 and 4, mixed into RX1 audio (see above)
 			memcpy (ppip->rbuff[rx], buffs[0], pcm->rcvr[rx].ch_outsize * sizeof (complex));
 			for (i = 1; i < pcm->cmSubRCVR; i++)
 				for (j = 0; j < 2 * pcm->rcvr[rx].ch_outsize; j++)

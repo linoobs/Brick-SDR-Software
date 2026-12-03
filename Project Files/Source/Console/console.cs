@@ -29233,6 +29233,8 @@ namespace BrickSDR
             if (path_Illustrator != null)
                 path_Illustrator.pi_Changed();
 
+            brickSliceMuteSync();                                   // MUTE silences the extra slices 3 and 4 too (BrickSlices.cs)
+
             if (bOldMute != Audio.MuteRX1)
                 MuteChangedHandlers?.Invoke(1, bOldMute, Audio.MuteRX1);
 

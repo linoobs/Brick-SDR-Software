@@ -27,7 +27,7 @@
    counters with interlocked reads and writes are enough: the reader never takes more than was written, and a
    reader that falls more than a ring behind skips to the newest data. */
 
-#define KDIGI_NRX   2
+#define KDIGI_NRX   4                       /* RX1, RX2 and the extra slices 3 and 4 */
 #define KDIGI_RING  (1 << 17)               /* 131072 samples, ~2.7 s at 48 kHz */
 #define KDIGI_MASK  (KDIGI_RING - 1)
 
@@ -43,8 +43,8 @@ static volatile LONG tx_clear;              /* set by the console, done by the a
 
 /* The level the decoders get: a gain set by the console's automatic level control (at most unity; the speakers do not hear it) and the
    peak of what was written since the last read, which that control watches. */
-static volatile float rx_tap[KDIGI_NRX] = { 1.0f, 1.0f };
-static volatile float rx_peak[KDIGI_NRX] = { 0.0f, 0.0f };
+static volatile float rx_tap[KDIGI_NRX] = { 1.0f, 1.0f, 1.0f, 1.0f };
+static volatile float rx_peak[KDIGI_NRX] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
 void xkdigi_rx(int rx, double* audio)
 {
@@ -92,7 +92,7 @@ PORT void KDigiRxTap(int rx, int on)
     InterlockedExchange(&rx_on[rx], on ? 1 : 0);
 }
 
-static volatile float rx_af[KDIGI_NRX] = { 1.0f, 1.0f };
+static volatile float rx_af[KDIGI_NRX] = { 1.0f, 1.0f, 1.0f, 1.0f };
 
 /* While the decoders read a receiver, WDSP's output gain stays at unity (so they see the same level whatever RX AF or MUTE says) and
    the AF level the operator chose is applied here, after the tap, to what the speakers and VAC get (as Thetis-RADE does for RADE). */

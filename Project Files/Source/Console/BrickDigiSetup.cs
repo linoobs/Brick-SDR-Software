@@ -249,6 +249,48 @@ namespace BrickSDR
             gt.Controls.AddRange(new Control[] { tinfo, tsrv, tbox, tsync, tauto, tstat });
             ft.Controls.Add(gt);
 
+            // FT8 / FT4: the kind of CQ (window and Auto CQ)
+            GroupBox gq = new GroupBox { Text = "CQ call (CQ button and Auto CQ)", Location = new Point(10, 552), Size = new Size(680, 150) };
+            Label qinfo = new Label
+            {
+                AutoSize = false, Location = new Point(16, 20), Size = new Size(650, 30),
+                Text = "A plain CQ is answered by everybody. A directed CQ (CQ DX, CQ EU, CQ DL ...) asks only the stations of that part of the world to answer."
+            };
+            Label qk = new Label { AutoSize = true, Location = new Point(16, 59), Text = "Kind" };
+            ComboBox qmode = new ComboBox { Location = new Point(60, 56), Width = 190, DropDownStyle = ComboBoxStyle.DropDownList };
+            qmode.Items.AddRange(new object[] { "Plain CQ", "CQ DX (other continents)", "CQ continent", "CQ my country", "CQ code of my own" });
+            Label qc = new Label { AutoSize = true, Location = new Point(268, 59), Text = "Continent" };
+            ComboBox qcont = new ComboBox { Location = new Point(334, 56), Width = 70, DropDownStyle = ComboBoxStyle.DropDownList };
+            qcont.Items.AddRange(new object[] { "EU", "NA", "SA", "AS", "AF", "OC", "AN" });
+            Label qo = new Label { AutoSize = true, Location = new Point(424, 59), Text = "Code" };
+            TextBox qcode = new TextBox { Location = new Point(462, 56), Width = 60, MaxLength = 4, CharacterCasing = CharacterCasing.Upper };
+            Label qprev = new Label { AutoSize = false, Location = new Point(16, 94), Size = new Size(650, 22), ForeColor = SystemColors.GrayText };
+            Label qnote = new Label
+            {
+                AutoSize = false, Location = new Point(16, 118), Size = new Size(650, 28), ForeColor = SystemColors.GrayText,
+                Text = "Code: 1 to 4 letters (a country prefix such as DL or UA, a region, POTA, TEST) or 3 digits. \"My country\" and \"CQ continent - own\" use the call sign table."
+            };
+            bool qsync = false;
+            Action qrefresh = () =>
+            {
+                qsync = true;
+                qmode.SelectedIndex = console.FtCqMode;
+                qcont.SelectedItem = console.FtCqArg; if (qcont.SelectedIndex < 0) qcont.SelectedItem = "EU";
+                qcode.Text = console.FtCqMode == 4 ? console.FtCqArg : qcode.Text;
+                qcont.Enabled = console.FtCqMode == 2; qcode.Enabled = console.FtCqMode == 4;
+                string h = console.FtCqHead();
+                string my = console.FtMyCallText.Length > 0 ? console.FtMyCallText : "MYCALL";
+                string tail = console.FtCqMode == 3 && console.FtCqWord().Length == 0 ? "   (the call sign table does not know your country: plain CQ)" : "";
+                qprev.Text = "The CQ message: " + h + my + " JO42" + tail;
+                qsync = false;
+            };
+            qmode.SelectedIndexChanged += (s, e) => { if (qsync || qmode.SelectedIndex < 0) return; console.FtCqMode = qmode.SelectedIndex; if (qmode.SelectedIndex == 2) { string mcont = console.FtMyContinent(); if (mcont.Length > 0 && qcont.Items.Contains(mcont)) console.FtCqArg = mcont; } qrefresh(); };
+            qcont.SelectedIndexChanged += (s, e) => { if (qsync || qcont.SelectedItem == null) return; console.FtCqArg = (string)qcont.SelectedItem; qrefresh(); };
+            qcode.TextChanged += (s, e) => { if (qsync) return; string v = qcode.Text.Trim(); bool ok = v.Length > 0 && v.Length <= 4 && (v.All(ch => ch >= 'A' && ch <= 'Z' || ch >= 'a' && ch <= 'z') || (v.Length == 3 && v.All(char.IsDigit))); if (ok) { console.FtCqArg = v; qrefresh(); } };
+            qrefresh();
+            gq.Controls.AddRange(new Control[] { qinfo, qk, qmode, qc, qcont, qo, qcode, qprev, qnote });
+            ft.Controls.Add(gq);
+
             rtty.Controls.Add(new Label { AutoSize = false, Location = new Point(12, 14), Size = new Size(680, 40), Text = "The RTTY settings (shift, baud, reverse, AFC, squelch, TX level) are in the RTTY window: DIGI menu - RTTY." });
             fdv.Controls.Add(new Label { AutoSize = false, Location = new Point(12, 14), Size = new Size(680, 40), Text = "The FreeDV settings (call sign, version, noise reduction, AGC, equalizer, Reporter) are in the FreeDV window: the Settings button of the FreeDV strip." });
 

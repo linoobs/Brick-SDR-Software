@@ -158,7 +158,7 @@ namespace BrickSDR
         {
             private readonly Console c;
             private readonly BrickBtn bFt8, bFt4, bAuto, bTx, bHalt, bCq, bClear, bLog;
-            private readonly BrickBtn bDual, bRx1, bRx2, bRobot;
+            private readonly BrickBtn bDual, bRx1, bRx2, bRx3, bRx4, bRobot;
             private readonly BrickNum robotMin;
             private readonly BrickBtn[] bMsg = new BrickBtn[5];
             private readonly BrickField my, grid, dx, msg;
@@ -225,6 +225,11 @@ namespace BrickSDR
                 bRx2 = mk("RX2", 46, 24, null); bRx2.Toggle = true; bRx2.Checked = c.FtWaterfallOn(1);
                 bRx1.CheckedChanged += (s, e) => { if (!setting) c.FtShowWaterfall(0, bRx1.Checked); };
                 bRx2.CheckedChanged += (s, e) => { if (!setting) c.FtShowWaterfall(1, bRx2.Checked); };
+                // RX3 / RX4: the extra slices decode FT8 / FT4 too (listen only, they never transmit)
+                bRx3 = mk("RX3", 46, 24, null); bRx3.Toggle = true; bRx3.Checked = c.FtSliceActive(0);
+                bRx4 = mk("RX4", 46, 24, null); bRx4.Toggle = true; bRx4.Checked = c.FtSliceActive(1);
+                bRx3.CheckedChanged += (s, e) => { if (!setting) c.FtSliceOn(0, bRx3.Checked); };
+                bRx4.CheckedChanged += (s, e) => { if (!setting) c.FtSliceOn(1, bRx4.Checked); };
 
                 wf.RxHz = () => c._ftRxHz; wf.TxHz = () => c._ftTxHz;
                 wf.Dim = r => c.FtIsDimmed(r);
@@ -271,7 +276,7 @@ namespace BrickSDR
                 bHalt.OnColor = cTx; bHalt.ForeColor = cTx;
 
                 Controls.AddRange(new Control[] { bFt8, bFt4, lblMy, my, lblGrid, grid, lblDx, dx, bLog, bClear, wf,
-                    lblRxHz, rxHz, lblTxHz, txHz, bAuto, bDual, bRx1, bRx2, robotMin, bRobot, activity, qso, slotBar, inBar, status, clock, bCq, msg, bTx, bHalt });
+                    lblRxHz, rxHz, lblTxHz, txHz, bAuto, bDual, bRx1, bRx2, bRx3, bRx4, robotMin, bRobot, activity, qso, slotBar, inBar, status, clock, bCq, msg, bTx, bHalt });
                 foreach (BrickBtn b in bMsg) Controls.Add(b);
                 Resize += (s, e) => layout();
                 timer.Tick += (s, e) => tick();
@@ -318,6 +323,7 @@ namespace BrickSDR
                 bFt8.On = c._ftMode == "FT8"; bFt4.On = c._ftMode == "FT4";
                 if (bDual.Checked != c._ftDual) { bool was = setting; setting = true; bDual.Checked = c._ftDual; setting = was; }
                 { bool was = setting; setting = true; bRx1.Checked = c.FtWaterfallOn(0); bRx2.Checked = c.FtWaterfallOn(1); bRx1.Visible = c.RX2Enabled; bRx2.Visible = c.RX2Enabled; setting = was; }       // RX1 / RX2: the waterfall of that receiver is on or off
+                { bool was = setting; setting = true; bRx3.Checked = c.FtSliceActive(0); bRx4.Checked = c.FtSliceActive(1); bRx3.Visible = bRx4.Visible = c.BrickSlicesAvailable; setting = was; }
                 c.FtSyncTxRx();                                         // Dual RX: the TX tag of VFO A / B is what decides the transmit receiver
                 activity.ShowBand = qso.ShowBand = c._ftDual;
                 bTx.On = c._ftTxEnable;
@@ -356,7 +362,9 @@ namespace BrickSDR
                 bDual.Location = new Point(bAuto.Right + 8, 37);
                 bRx1.Location = new Point(bDual.Right + 14, 37);
                 bRx2.Location = new Point(bRx1.Right + 4, 37);
-                bRobot.Location = new Point(Math.Max(bRx2.Right + 14 + robotMin.Width + 6, w - 8 - bRobot.Width), 37);
+                bRx3.Location = new Point(bRx2.Right + 10, 37);
+                bRx4.Location = new Point(bRx3.Right + 4, 37);
+                bRobot.Location = new Point(Math.Max(bRx4.Right + 14 + robotMin.Width + 6, w - 8 - bRobot.Width), 37);
                 robotMin.Location = new Point(bRobot.Left - 6 - robotMin.Width, 37);
                 // bottom: messages and TX
                 int rowY = h - 34;

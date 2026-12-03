@@ -330,8 +330,8 @@ namespace BrickSDR
             private readonly Timer timer = new Timer { Interval = 40 };
             private bool syncing;
             private int tick;
-            private static readonly string[] StepNames = { "10 Hz", "100 Hz", "1 kHz", "5 kHz", "9 kHz", "10 kHz" };
-            private static readonly decimal[] StepMHz = { 0.00001m, 0.0001m, 0.001m, 0.005m, 0.009m, 0.01m };
+            private static readonly string[] StepNames = { "10 Hz", "100 Hz", "1 kHz", "5 kHz", "9 kHz", "10 kHz", "100 kHz", "1 MHz" };
+            private static readonly decimal[] StepMHz = { 0.00001m, 0.0001m, 0.001m, 0.005m, 0.009m, 0.01m, 0.1m, 1m };
 
             public BrickSliceWindow(Console console, BrickSlice slice)
             {

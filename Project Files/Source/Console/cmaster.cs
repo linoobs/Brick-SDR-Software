@@ -157,6 +157,13 @@ namespace BrickSDR
         [DllImport("ChannelMaster.dll", EntryPoint = "SetRunPanadapter", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SetRunPanadapter(int id, bool run);
 
+        // Brick-SDR: audio of the extra slices (0 = slice 3, 1 = slice 4) is added to the RX1 audio in pipe.c
+        [DllImport("ChannelMaster.dll", EntryPoint = "SetSliceMix", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetSliceMix(int slice, int on);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "SetSliceMute", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetSliceMute(int mute);
+
         // puresignal setup
 
         [DllImport("ChannelMaster.dll", EntryPoint = "SetPSTxIdx", CallingConvention = CallingConvention.Cdecl)]

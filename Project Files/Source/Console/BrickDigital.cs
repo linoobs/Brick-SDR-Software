@@ -97,6 +97,8 @@ namespace BrickSDR
                         case "ftrx": if (num) _ftRxHz = (int)Math.Max(200, Math.Min(3000, d)); break;
                         case "fttx": if (num) _ftTxHz = (int)Math.Max(200, Math.Min(3000, d)); break;
                         case "ftauto": _ftAuto = v != "0"; break;
+                        case "ftcqmode": if (num) _ftCqMode = (int)Math.Max(0, Math.Min(4, d)); break;
+                        case "ftcqarg": { string a = v.Trim().ToUpperInvariant(); if (a.Length > 0 && a.Length <= 4) _ftCqArg = a; break; }
                         case "ftrobotmin": if (num) _ftRobotMinutes = (int)Math.Max(1, Math.Min(1440, d)); break;
                         case "autolvl": _digiAutoLevel = v != "0"; break;
                         case "logbar": _digiLogBar = v != "0"; break;
@@ -125,7 +127,7 @@ namespace BrickSDR
                     "mycall=" + _digiMyCall, "myname=" + _digiMyName, "myqth=" + _digiMyQth, "rx=" + _digiRx,
                     "shift=" + _rttyShift.ToString(CultureInfo.InvariantCulture), "baud=" + _rttyBaud.ToString(CultureInfo.InvariantCulture),
                     "rev=" + (_rttyReverse ? 1 : 0), "afc=" + (_rttyAfc ? 1 : 0), "rsql=" + _rttySql, "rlevel=" + _rttyLevel, "csql=" + _cwSql, "pop=" + (_digiPopped ? 1 : 0), "open=" + _digiOpenKey,
-                    "grid=" + _ftGrid, "ftmode=" + _ftMode, "ftrx=" + _ftRxHz, "fttx=" + _ftTxHz, "ftauto=" + (_ftAuto ? 1 : 0), "ftrobotmin=" + _ftRobotMinutes,"autolvl=" + (_digiAutoLevel ? 1 : 0), "logbar=" + (_digiLogBar ? 1 : 0), "psk=" + (_ftPsk ? 1 : 0), "blocked=" + string.Join(";", _ftBlocked), "blockunknown=" + (_ftBlockUnknown ? 1 : 0), "cwdec=" + _cwKind, "ftdual=" + (_ftDual ? 1 : 0), "ftlevel=" + _ftLevel.ToString(CultureInfo.InvariantCulture), "lvl=3"
+                    "grid=" + _ftGrid, "ftmode=" + _ftMode, "ftrx=" + _ftRxHz, "fttx=" + _ftTxHz, "ftauto=" + (_ftAuto ? 1 : 0), "ftcqmode=" + _ftCqMode, "ftcqarg=" + _ftCqArg, "ftrobotmin=" + _ftRobotMinutes,"autolvl=" + (_digiAutoLevel ? 1 : 0), "logbar=" + (_digiLogBar ? 1 : 0), "psk=" + (_ftPsk ? 1 : 0), "blocked=" + string.Join(";", _ftBlocked), "blockunknown=" + (_ftBlockUnknown ? 1 : 0), "cwdec=" + _cwKind, "ftdual=" + (_ftDual ? 1 : 0), "ftlevel=" + _ftLevel.ToString(CultureInfo.InvariantCulture), "lvl=3"
                 });
             }
             catch { }
@@ -266,6 +268,12 @@ namespace BrickSDR
         private void digiTap(int rx, int on)
         {
             KDigi.KDigiRxTap(rx, on);
+            if (rx == 2 || rx == 3)
+            {
+                // an extra slice: its gain follows the tap (unity while the decoder reads it)
+                try { BeginInvoke(new Action(() => brickSliceGain(brickSlices[rx - 2]))); } catch { }
+                return;
+            }
             if (rx < 0 || rx > 1) return;
             try
             {

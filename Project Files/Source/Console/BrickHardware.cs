@@ -114,6 +114,7 @@ namespace BrickSDR
             _name = "";
             IdentifiedBrick = null;
             _mac = radio == null || radio.MacAddress == null ? "" : radio.MacAddress.Replace(":", "").Replace("-", "").ToUpperInvariant();
+            _numRxs = radio == null ? 0 : radio.NumRxs;                 // number of receivers in the discovery answer (byte 20): decides the extra slices
 
             if (radio == null || radio.IsCustom || console.IsSetupFormNull) return;
 
@@ -146,10 +147,15 @@ namespace BrickSDR
             BrickProfiles.ApplyOnce(console, name, _mac);
         }
 
-        // Brick2 FPGA with four DDCs (third MAC byte 05): slices 3 and 4 can run on DDC2 / DDC3
+        // number of receivers the radio announces in discovery (a Brick2 / Hermes with four DDCs says 4)
+        private static int _numRxs;
+        public static int NumReceivers { get { return _numRxs; } }
+
+        // Hermes-type board whose FPGA has four DDCs (discovery says four or more receivers): slices 3 and 4 can run on DDC2 / DDC3.
+        // Decided by the receiver count, not by the MAC (a released board has the MAC of its STM32, e.g. 02:B2:03 for a 50 W board).
         public static bool SliceCapable
         {
-            get { return IdentifiedBrick == true && _mac != null && _mac.Length == 12 && _mac.StartsWith("02B2") && _mac.Substring(4, 2) == "05"; }
+            get { return _numRxs >= 4 && HardwareSpecific.Model == HPSDRModel.HERMES; }
         }
 
         // true / false once a radio has been identified (Brick2 / Brick3 or anything else), null before

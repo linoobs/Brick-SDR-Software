@@ -251,6 +251,52 @@ namespace BrickSDR
             swatch.BringToFront();
         }
 
+        // Brick2 with four DDCs: the FPGA gives every DDC the sample rate of DDC0, so RX1 offers 48 to 384 kHz and the rate of RX2 is not a choice:
+        // it follows RX1 (the field is greyed). Other radios keep their own lists.
+        public void BrickApplySliceRates()
+        {
+            try
+            {
+                bool four = BrickHardware.SliceCapable;
+                comboAudioSampleRateRX2.Enabled = !four;
+                if (four)
+                {
+                    foreach (ComboBox cb in new[] { comboAudioSampleRate1, comboAudioSampleRateRX2 })
+                        for (int i = cb.Items.Count - 1; i >= 0; i--)
+                        {
+                            int r;
+                            if (int.TryParse(cb.Items[i].ToString(), out r) && r > 384000 && cb.SelectedIndex != i) cb.Items.RemoveAt(i);
+                        }
+                    int cur;
+                    if (int.TryParse(comboAudioSampleRate1.Text, out cur) && cur > 384000) comboAudioSampleRate1.Text = "384000";
+                    for (int i = comboAudioSampleRate1.Items.Count - 1; i >= 0; i--)
+                    {
+                        int r;
+                        if (int.TryParse(comboAudioSampleRate1.Items[i].ToString(), out r) && r > 384000) comboAudioSampleRate1.Items.RemoveAt(i);
+                    }
+                    BrickMirrorRx2Rate();
+                }
+                else if (NetworkIO.CurrentRadioProtocol == RadioProtocol.ETH && comboAudioSampleRate1.Items.Count > 0 && comboAudioSampleRate1.Items.Count < 6)
+                {
+                    foreach (int r in new[] { 768000, 1536000 })
+                        foreach (ComboBox cb in new[] { comboAudioSampleRate1, comboAudioSampleRateRX2 })
+                            if (!cb.Items.Contains(r) && !cb.Items.Contains(r.ToString())) cb.Items.Add(r);
+                }
+            }
+            catch { }
+        }
+
+        public void BrickMirrorRx2Rate()
+        {
+            try
+            {
+                if (!BrickHardware.SliceCapable) return;
+                string t = comboAudioSampleRate1.Text;
+                if (t.Length > 0 && comboAudioSampleRateRX2.Text != t) comboAudioSampleRateRX2.Text = t;
+            }
+            catch { }
+        }
+
         private void addModeCombo(GroupBox host, ComboBox c)
         {
             Label l = new Label { Text = "Panadapter mode", AutoSize = true, Location = new Point(6, 204) };

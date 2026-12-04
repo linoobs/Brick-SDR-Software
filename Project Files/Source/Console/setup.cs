@@ -886,6 +886,7 @@ namespace BrickSDR
                 rx2_index = Array.IndexOf(rates, 192000);
 
             comboAudioSampleRateRX2.SelectedIndex = rx2_index; // this will always cause a changed event because we removed everything
+            BrickApplySliceRates();                                 // Brick2 with four DDCs: 48..384 kHz, RX2 follows RX1
         }
 
         private void InitAdvancedAudioTab(List<string> recoveryList = null)
@@ -7431,6 +7432,8 @@ namespace BrickSDR
             {
                 console.HWSampleRateChangedHandlers?.Invoke(1, old_rate, new_rate);
             }
+
+            BrickMirrorRx2Rate();                                   // Brick2 with four DDCs: RX2 has the rate of RX1 (the FPGA takes it from DDC0)
         }
 
         private void comboAudioSampleRateRX2_SelectedIndexChanged(object sender, System.EventArgs e)

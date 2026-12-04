@@ -141,6 +141,7 @@ namespace BrickSDR
             console.SetupForm.BrickLockExt10MHz(true);
             console.SetupForm.SelectRadioModel(model, name.StartsWith("Brick3") ? "Brick3" : "Brick2");
             console.SetupForm.BrickEnableAutoAtt();
+            console.SetupForm.BrickApplySliceRates();
             console.SetupForm.BrickApplyModelRestrictions();
             BrickProfiles.ApplyOnce(console, name, _mac);
         }

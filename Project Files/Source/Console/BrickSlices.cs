@@ -138,11 +138,16 @@ namespace BrickSDR
         public void brickShowSlices()
         {
             brickSlicesLoad();
-            bool bothOpen = true;
-            for (int i = 0; i < 2; i++) if (brickSliceWins[i] == null || brickSliceWins[i].IsDisposed || !brickSliceWins[i].Visible) bothOpen = false;
+            bool bothOpen = false;       // any window open (or any slice running): the button closes everything
+            for (int i = 0; i < 2; i++) if ((brickSliceWins[i] != null && !brickSliceWins[i].IsDisposed && brickSliceWins[i].Visible) || brickSlices[i].On) bothOpen = true;
             if (bothOpen)
             {
-                for (int i = 0; i < 2; i++) { brickSlices[i].WinOpen = false; brickSliceWins[i].Close(); }
+                // the button closes both windows and switches the slices off with them
+                for (int i = 0; i < 2; i++)
+                {
+                    brickSlices[i].WinOpen = false; if (brickSliceWins[i] != null && !brickSliceWins[i].IsDisposed && brickSliceWins[i].Visible) brickSliceWins[i].Close();
+                    if (brickSlices[i].On) { brickSlices[i].On = false; brickSliceApply(brickSlices[i]); }
+                }
                 brickSlicesSave();
                 return;
             }
@@ -171,6 +176,20 @@ namespace BrickSDR
                 int w = Math.Min(760, wa.Width / 2), h = 480;
                 brickSliceWins[i].ShowAt(new Rectangle(Math.Max(wa.Left, Math.Min(wa.Right - w, Bounds.Left + 60 + i * (w + 8))), Math.Max(wa.Top, Math.Min(wa.Bottom - h, Bounds.Top + 100)), w, h));
             }
+        }
+
+        // the button SL 3/4 is lit while the slice windows are open and a slice runs
+        private void brickSliceButtonSync()
+        {
+            if (chkSlices == null) return;
+            bool open = false, run = false;
+            for (int i = 0; i < 2; i++)
+            {
+                if (brickSliceWins[i] != null && !brickSliceWins[i].IsDisposed && brickSliceWins[i].Visible) open = true;
+                if (brickSlices[i].On) run = true;
+            }
+            bool lit = open && run;
+            if (chkSlices.Checked != lit) chkSlices.Checked = lit;
         }
 
         internal void brickSlicesShutdown()

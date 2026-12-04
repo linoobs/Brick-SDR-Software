@@ -13616,7 +13616,7 @@ namespace BrickSDR
             //these two calls are neeed because when decimation is changed, WDSP needs to be
             //forced to re-do things like spectrum, histogram
             comboDisplayMode_SelectedIndexChanged(this, EventArgs.Empty);
-            if (rx2_enabled) comboRX2DisplayMode_SelectedIndexChanged(this, EventArgs.Empty);
+            comboRX2DisplayMode_SelectedIndexChanged(this, EventArgs.Empty);               // Brick-SDR: also with RX2 off, so the restored mode is not lost
 
             _pause_DisplayThread = false;
 
@@ -38312,6 +38312,7 @@ namespace BrickSDR
             if (oldRX2Enabled != chkRX2.Checked) RX2EnabledPreChangedHandlers?.Invoke(chkRX2.Checked);
 
             RX2Enabled = chkRX2.Checked;
+            if (chkRX2.Checked) comboRX2DisplayMode_SelectedIndexChanged(this, EventArgs.Empty);     // Brick-SDR: the saved RX2 display mode (Panafall ...) is applied when RX2 comes on, also after a start with RX2 off
 
             //[2.10.3.9]MW0LGE restore VAC on/off state for VAC2 if the TX profile is configured to do so
             if (RX2Enabled && !IsSetupFormNull && oldRX2Enabled != chkRX2.Checked)

@@ -566,7 +566,7 @@ namespace BrickSDR
             chkSlices = new CheckBox { Name = "brickSlices", Text = "SL 3/4", Appearance = Appearance.Button };
             chkSlices.SetBounds(760, 3, 50, 22);
             row3.Controls.Add(chkSlices);
-            chkSlices.Click += (s, e) => { chkSlices.Checked = false; brickShowSlices(); };
+            chkSlices.Click += (s, e) => { brickShowSlices(); brickSliceButtonSync(); };
             // --- S-meters, the second one only while RX2 runs
             cardMeter = brickCard(pnlTop);
             cardMeter.SetBounds(1094, 6, 372, 154);
@@ -2232,7 +2232,7 @@ namespace BrickSDR
             {
                 brickSliceTick();
                 // the slice button only works on radios with four receivers
-                if (chkSlices != null) { bool ok = BrickSlicesAvailable; if (chkSlices.Enabled != ok) chkSlices.Enabled = ok; }
+                if (chkSlices != null) { bool ok = BrickSlicesAvailable; if (chkSlices.Enabled != ok) chkSlices.Enabled = ok; brickSliceButtonSync(); }
             }
             catch { }
             // one TX tag (VFO A or B) must always be on: with both off the RX2 DDC frequency is never sent to the radio (a saved state

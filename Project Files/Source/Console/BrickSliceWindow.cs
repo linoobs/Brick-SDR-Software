@@ -411,7 +411,12 @@ namespace BrickSDR
                 VisibleChanged += (s, e) => { timer.Enabled = Visible; if (!Visible) view.Disarm(); else sync(true); };
                 FormClosing += (s, e) =>
                 {
-                    if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; saveBounds(); Hide(); b.WinOpen = false; c.brickSlicesSave(); }
+                    if (e.CloseReason == CloseReason.UserClosing)
+                    {
+                        e.Cancel = true; saveBounds(); Hide(); b.WinOpen = false;
+                        if (b.On) { b.On = false; c.brickSliceApply(b); }        // closing the window (cross) switches the slice off
+                        c.brickSlicesSave();
+                    }
                     else view.Disarm();
                 };
                 ResizeEnd += (s, e) => { saveBounds(); c.brickSlicesSave(); };

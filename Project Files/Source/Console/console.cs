@@ -30128,6 +30128,7 @@ namespace BrickSDR
         }
         private void chkMOX_CheckedChanged2(object sender, System.EventArgs e)
         {
+            try { cmaster.SetSliceTx(chkMOX.Checked ? 1 : 0); } catch { }   // the extra slices go silent at once (smoothly) and come back a moment after the transmission (BrickSlices.cs)
             if (radeInterceptMox()) return; // RADE end-of-over (BrickRade.cs)
             if(chkMOX.Checked && _ganymede_pa_issue)
             {

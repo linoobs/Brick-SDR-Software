@@ -46,6 +46,10 @@ static double*          slice_ring[SLICE_COUNT][SLICE_RING];
 static int              slice_head[SLICE_COUNT], slice_count[SLICE_COUNT];
 static volatile LONG    slice_on[SLICE_COUNT];
 static volatile LONG    slice_mute = 0;                                  /* MUTE of RX1 / mute all: the slices are silent too */
+static volatile LONG    slice_tx = 0;                                    /* transmitting: the slices are silent */
+static volatile LONG    slice_hold_until = 0;                            /* GetTickCount() until which they stay silent after the transmission */
+static double           slice_gain = 1.0;                                /* current level of the slices (ramped) */
+static double*          slice_tmp = 0;
 static CRITICAL_SECTION slice_cs;
 static volatile LONG    slice_init = 0;
 
@@ -54,9 +58,16 @@ static void slice_setup()
 	int s, i;
 	if (_InterlockedCompareExchange(&slice_init, 1, 0) != 0) return;
 	InitializeCriticalSectionAndSpinCount(&slice_cs, 2500);
+	slice_tmp = (double *) malloc0 (getbuffsize (pcm->cmMAXAudioRate) * sizeof (complex));
 	for (s = 0; s < SLICE_COUNT; s++)
 		for (i = 0; i < SLICE_RING; i++)
 			slice_ring[s][i] = (double *) malloc0 (getbuffsize (pcm->cmMAXAudioRate) * sizeof (complex));
+}
+
+PORT void SetSliceTx(int tx)
+{
+	if (!tx) _InterlockedExchange(&slice_hold_until, (LONG)(GetTickCount() + 350));
+	_InterlockedExchange(&slice_tx, tx != 0);
 }
 
 PORT void SetSliceMute(int mute)
@@ -95,8 +106,10 @@ static void slice_push(int slice, double* buff, int nsamples)
 // added to the audio of RX1
 static void slice_add_to_rx1(double* buff, int nsamples)
 {
-	int s, j;
-	if (!slice_init) return;
+	int s, j, i;
+	double target, step;
+	if (!slice_init || !slice_tmp) return;
+	memset(slice_tmp, 0, 2 * nsamples * sizeof(double));
 	for (s = 0; s < SLICE_COUNT; s++)
 	{
 		if (!_InterlockedAnd(&slice_on[s], 1)) continue;
@@ -104,12 +117,22 @@ static void slice_add_to_rx1(double* buff, int nsamples)
 		if (slice_count[s] > 0)
 		{
 			double* src = slice_ring[s][slice_head[s]];
-			if (!_InterlockedAnd(&slice_mute, 1))
-				for (j = 0; j < 2 * nsamples; j++) buff[j] += src[j];
+			for (j = 0; j < 2 * nsamples; j++) slice_tmp[j] += src[j];
 			slice_head[s] = (slice_head[s] + 1) % SLICE_RING;
 			slice_count[s]--;
 		}
 		LeaveCriticalSection(&slice_cs);
+	}
+	// silent while MUTE / mute all, while transmitting and for a moment after it (the transmit / receive switch of the radio makes a click);
+	// the level goes there and back in about 12 ms instead of jumping
+	target = (_InterlockedAnd(&slice_mute, 1) || _InterlockedAnd(&slice_tx, 1) || (LONG)(GetTickCount() - (DWORD)slice_hold_until) < 0) ? 0.0 : 1.0;
+	step = 1.0 / (0.012 * 48000.0);
+	for (i = 0; i < nsamples; i++)
+	{
+		if (slice_gain < target)      { slice_gain += step; if (slice_gain > target) slice_gain = target; }
+		else if (slice_gain > target) { slice_gain -= step; if (slice_gain < target) slice_gain = target; }
+		buff[2 * i]     += slice_tmp[2 * i]     * slice_gain;
+		buff[2 * i + 1] += slice_tmp[2 * i + 1] * slice_gain;
 	}
 }
 

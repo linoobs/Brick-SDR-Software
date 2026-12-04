@@ -381,7 +381,7 @@ namespace BrickSDR
                 UpdateDDCs(rx2_enabled);                    // enables the DDC and sets its rate
                 brickSliceFreq(b);
                 b.Silenced = _mox;
-                WDSP.SetChannelState(b.Chan, _mox ? 0 : 1, 0);
+                WDSP.SetChannelState(b.Chan, 1, 0);          // always running: while transmitting the audio is silenced smoothly in pipe.c (a channel state switch clicked)
                 WDSP.SetChannelState(b.Chan + 1, 0, 0);     // no sub-receiver
             }
             else
@@ -413,7 +413,7 @@ namespace BrickSDR
                 if (_mox != b.Silenced)
                 {
                     b.Silenced = _mox;
-                    WDSP.SetChannelState(b.Chan, _mox ? 0 : 1, 0);
+                    // the channel keeps running; pipe.c silences the audio smoothly (SetSliceTx)
                 }
                 int rate = SampleRateRX1;
                 if (rate > 0 && rate != b.AppliedRate)

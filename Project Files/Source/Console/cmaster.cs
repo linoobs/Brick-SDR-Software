@@ -164,6 +164,9 @@ namespace BrickSDR
         [DllImport("ChannelMaster.dll", EntryPoint = "SetSliceMute", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SetSliceMute(int mute);
 
+        [DllImport("ChannelMaster.dll", EntryPoint = "SetSliceTx", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetSliceTx(int tx);
+
         // puresignal setup
 
         [DllImport("ChannelMaster.dll", EntryPoint = "SetPSTxIdx", CallingConvention = CallingConvention.Cdecl)]

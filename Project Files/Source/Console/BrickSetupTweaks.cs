@@ -253,11 +253,18 @@ namespace BrickSDR
 
         // Brick2 with four DDCs: the FPGA gives every DDC the sample rate of DDC0, so RX1 offers 48 to 384 kHz and the rate of RX2 is not a choice:
         // it follows RX1 (the field is greyed). Other radios keep their own lists.
+        private bool _brickRx2RateGuard;
         public void BrickApplySliceRates()
         {
             try
             {
                 bool four = BrickHardware.SliceCapable;
+                // the stock code switches this field on again in several places (rate changes, DDC tab): keep it off while the rate is shared
+                if (!_brickRx2RateGuard)
+                {
+                    _brickRx2RateGuard = true;
+                    comboAudioSampleRateRX2.EnabledChanged += (s, e) => { if (BrickHardware.SliceCapable && comboAudioSampleRateRX2.Enabled) comboAudioSampleRateRX2.Enabled = false; };
+                }
                 comboAudioSampleRateRX2.Enabled = !four;
                 if (four)
                 {

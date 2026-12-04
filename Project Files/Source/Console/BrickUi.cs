@@ -133,9 +133,63 @@ namespace BrickSDR
             }
 
             protected override void OnMouseUp(MouseEventArgs e) { rep.Stop(); base.OnMouseUp(e); }
-            protected override void OnMouseLeave(EventArgs e) { rep.Stop(); hot = 0; Invalidate(); base.OnMouseLeave(e); }
-            protected override void OnMouseMove(MouseEventArgs e) { int h = e.X < Height ? -1 : (e.X > Width - Height ? 1 : 0); if (h != hot) { hot = h; Invalidate(); } base.OnMouseMove(e); }
-            protected override void OnMouseWheel(MouseEventArgs e) { step(e.Delta > 0 ? 1 : -1); base.OnMouseWheel(e); }
+            protected override void OnMouseLeave(EventArgs e) { rep.Stop(); hot = 0; hotDigit = -1; Invalidate(); base.OnMouseLeave(e); }
+            protected override void OnMouseMove(MouseEventArgs e)
+            {
+                int h = e.X < Height ? -1 : (e.X > Width - Height ? 1 : 0);
+                int hd = -1;
+                if (DigitWheel) { int i, xa, xb; decimal p; if (digitAt(e.X, out i, out xa, out xb, out p)) hd = i; }
+                if (h != hot || hd != hotDigit) { hot = h; hotDigit = hd; Invalidate(); }
+                base.OnMouseMove(e);
+            }
+            // DigitWheel: the wheel changes the digit under the pointer (like the VFO), the digit is underlined while the pointer is on it
+            public bool DigitWheel;
+            private int hotDigit = -1;
+
+            // the digit under x: its index in the text, the x range of it and its value in steps of the number
+            private bool digitAt(int x, out int index, out int xa, out int xb, out decimal place)
+            {
+                index = -1; xa = xb = 0; place = 0m;
+                string t = v.ToString("F" + DecimalPlaces, System.Globalization.CultureInfo.InvariantCulture);
+                TextFormatFlags fl = TextFormatFlags.NoPadding;
+                Size big = new Size(int.MaxValue, int.MaxValue);
+                int bw = Height;
+                Size all = TextRenderer.MeasureText(t + Suffix, Font, big, fl);
+                int x0 = bw + (Width - 2 * bw - all.Width) / 2;
+                int dot = t.IndexOf('.');
+                for (int i = 0; i < t.Length; i++)
+                {
+                    int a = x0 + (i == 0 ? 0 : TextRenderer.MeasureText(t.Substring(0, i), Font, big, fl).Width);
+                    int b = x0 + TextRenderer.MeasureText(t.Substring(0, i + 1), Font, big, fl).Width;
+                    if (x >= a && x < b && char.IsDigit(t[i]))
+                    {
+                        index = i; xa = a; xb = b;
+                        int pw = dot < 0 ? t.Length - i - 1 : (i < dot ? dot - i - 1 : -(i - dot));
+                        decimal p = 1m;
+                        for (int k = 0; k < Math.Abs(pw); k++) p = pw >= 0 ? p * 10m : p / 10m;
+                        place = p;
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            protected override void OnMouseEnter(EventArgs e)
+            {
+                base.OnMouseEnter(e);
+                if (DigitWheel) { Form f = FindForm(); if (f != null && Form.ActiveForm == f) Focus(); }    // the wheel goes to the field under the pointer
+            }
+
+            protected override void OnMouseWheel(MouseEventArgs e)
+            {
+                if (DigitWheel)
+                {
+                    int i, xa, xb; decimal place;
+                    if (digitAt(e.X, out i, out xa, out xb, out place)) { Value = v + (e.Delta > 0 ? 1 : -1) * place; return; }
+                }
+                step(e.Delta > 0 ? 1 : -1);
+                base.OnMouseWheel(e);
+            }
 
             protected override void OnPaint(PaintEventArgs e)
             {
@@ -157,6 +211,12 @@ namespace BrickSDR
                 }
                 string t = v.ToString("F" + DecimalPlaces, System.Globalization.CultureInfo.InvariantCulture) + Suffix;
                 TextRenderer.DrawText(g, t, Font, new Rectangle(bw, 0, Width - 2 * bw, Height - 1), cText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                if (DigitWheel && hotDigit >= 0)
+                {
+                    int i, xa, xb; decimal p;
+                    if (digitAt(MousePosition.X - PointToScreen(Point.Empty).X, out i, out xa, out xb, out p) && i == hotDigit)
+                        using (Pen up = new Pen(cAccent, 2f)) g.DrawLine(up, xa + 1, Height - 4, xb - 1, Height - 4);
+                }
             }
         }
 

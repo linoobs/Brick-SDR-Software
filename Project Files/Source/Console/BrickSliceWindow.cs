@@ -362,6 +362,7 @@ namespace BrickSDR
                 top.Controls.Add(band);
                 freq = new BrickNum { Left = 142, Top = 10, Width = 130, Height = 24, Minimum = 0.01m, Maximum = 55m, Increment = 0.001m, DecimalPlaces = 5, Value = (decimal)b.FreqMHz };
                 freq.ValueChanged += (s, e) => { if (!syncing) c.brickSliceSetFreq(b, (double)freq.Value, false); };
+                freq.DigitWheel = true;                       // the wheel on a digit of the frequency changes that digit
                 top.Controls.Add(freq);
                 step = new BrickDropDown { Left = 278, Top = 10, Width = 66, Height = 24 };
                 step.Items.AddRange(StepNames); step.SelectedIndex = 2; freq.Increment = StepMHz[2];

@@ -90,7 +90,7 @@ PORT
 int nativeInitMetis(char* netaddr, int port, char* localaddr, int localport, int protocol, int model_id, int p2hw_uses_differnt_ports)
 {
 	const int sndbuf_bytes = 0xfa000;
-	const int rcvbuf_bytes = 0xfa000;
+	const int rcvbuf_bytes = 0x1000000;		// Brick-SDR: 16 MB (was 1 MB, about 0.1 s of four DDCs at 384 kHz: a short pause of the host lost packets of every stream)
 	const int rcv_timeout_ms = 500;
 	const int snd_timeout_ms = 500;
 

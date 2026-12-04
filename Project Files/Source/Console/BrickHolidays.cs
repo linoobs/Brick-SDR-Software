@@ -78,10 +78,10 @@ namespace BrickSDR
             H("Labour Day", "flowers", "Happy May Day!", "Tag der Arbeit  ·  День праці", y => new DateTime(y, 5, 1), 0, 0, 2),
             H("Day of German Unity", "flagde", "Day of German Unity", "Tag der Deutschen Einheit", y => new DateTime(y, 10, 3), 0, 0, 4),
             H("Saint Nicholas Day", "nicholas", "Happy St. Nicholas Day!", "Nikolaustag  ·  День святого Миколая", y => new DateTime(y, 12, 6), 0, 0, 3),
-            H("First Advent", "advent", "First Sunday of Advent", "1. Advent", y => Advent(y, 1), 0, 0, 2),
-            H("Second Advent", "advent", "Second Sunday of Advent", "2. Advent", y => Advent(y, 2), 0, 0, 2),
-            H("Third Advent", "advent", "Third Sunday of Advent", "3. Advent", y => Advent(y, 3), 0, 0, 2),
-            H("Fourth Advent", "advent", "Fourth Sunday of Advent", "4. Advent", y => Advent(y, 4), 0, 0, 2),
+            H("First Advent", "advent", "First Sunday of Advent", "1. Advent", y => Advent(y, 1), 0, 6, 2),
+            H("Second Advent", "advent", "Second Sunday of Advent", "2. Advent", y => Advent(y, 2), 0, 6, 2),
+            H("Third Advent", "advent", "Third Sunday of Advent", "3. Advent", y => Advent(y, 3), 0, 6, 2),
+            H("Fourth Advent", "advent", "Fourth Sunday of Advent", "4. Advent", y => Advent(y, 4), 0, 6, 2),
             H("Christmas Eve", "xmas", "Merry Christmas!", "Frohe Weihnachten  ·  Щасливого Святвечора!", y => new DateTime(y, 12, 24), 0, 0, 7),
             H("New Year's Eve (Silvester)", "newyear", "Happy New Year!", "Guten Rutsch!  ·  З Новим роком!", y => new DateTime(y, 12, 31), 0, 0, 6),
         };
@@ -96,6 +96,7 @@ namespace BrickSDR
                     DateTime d = h.Date(y);
                     int off = (int)(day.Date - d.Date).TotalDays;
                     if (off < -h.Before || off > h.After) continue;
+                    if (h.Scene == "advent" && day.Date >= new DateTime(day.Year, 12, 24)) continue;      // Advent lasts the whole time up to Christmas Eve (the candles = the last Sunday passed)
                     int dist = Math.Abs(off);
                     if (best == null || dist < bestDist || (dist == bestDist && h.Priority > best.Priority)) { best = h; bestDist = dist; }
                 }

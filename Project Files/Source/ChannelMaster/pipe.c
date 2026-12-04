@@ -198,8 +198,8 @@ void create_pipe()
 	for (i = 0; i < pcm->cmRCVR; i++)
 	{
 		ppip->rbuff[i] = (double *) malloc0 (pcm->rcvr[i].ch_outsize * sizeof (complex));
-		(*pip.create_WavePlay)(i);
-		(*pip.create_WaveRecord)(i);
+		if (pip.create_WavePlay) (*pip.create_WavePlay)(i);		// Brick-SDR: recording and playback were removed, the pointers stay empty
+		if (pip.create_WaveRecord) (*pip.create_WaveRecord)(i);
 		create_ivac(
 			i,									// id
 			0,									// run

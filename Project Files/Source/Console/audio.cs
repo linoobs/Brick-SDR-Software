@@ -292,8 +292,6 @@ namespace BrickSDR
             set
             {
                 wave_playback = value;
-                cmaster.CMSetSRXWavePlayRun(0);
-                cmaster.CMSetSRXWavePlayRun(1);
                 cmaster.CMSetTXAPanelGain1(WDSP.id(1, 0));
             }
         }
@@ -305,8 +303,6 @@ namespace BrickSDR
             set
             {
                 wave_record = value;
-                cmaster.CMSetSRXWaveRecordRun(0);
-                cmaster.CMSetSRXWaveRecordRun(1);
             }
         }
 
@@ -381,7 +377,6 @@ namespace BrickSDR
                     cmaster.SetTCIRxAudioMox(1, 0);
                 }
 
-                WaveThing.UpdateMox();
             }
         }
 

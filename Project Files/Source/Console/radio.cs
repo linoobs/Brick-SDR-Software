@@ -1100,8 +1100,6 @@ namespace BrickSDR
                             WDSP.SetRXAPanelGain1(dsp_id, 1.0);
                             rx_output_gain_dsp = 1.0;
                         }
-                        if (WaveThing.wave_file_writer[rade_rx] != null)
-                            WaveThing.wave_file_writer[rade_rx].RecordGain = 1.0f;
                     }
                     else if (rade_rx >= 0 && KDigi.KDigiRxActive(rade_rx) != 0)
                     {
@@ -1117,19 +1115,6 @@ namespace BrickSDR
 					{
                         WDSP.SetRXAPanelGain1(WDSP.id(thread, subrx), value);
 						rx_output_gain_dsp = value;
-
-                        //[2.10.3.5]MW0LGE wave recorder volume normalise
-                        switch(WDSP.id(thread, subrx))
-                        {
-                            case 0: //rx1 sub0
-                                if (WaveThing.wave_file_writer[0] != null)
-                                    WaveThing.wave_file_writer[0].RecordGain = (float)value;
-                                break;
-                            case 2: //rx2 sub0
-                                if (WaveThing.wave_file_writer[1] != null)
-                                    WaveThing.wave_file_writer[1].RecordGain = (float)value;
-                                break;
-                        }
                     }
 				}
 			}

@@ -23,6 +23,8 @@ namespace BrickSDR
             public int Ddc { get { return BrickSliceKind == BrickSliceKinds.Angelia ? Index : 2 + Index; } }   // Brick2 4rx: DDC2/3, ANAN-100D class: the free DDC0/1
             public bool Blocked;                    // DDC busy with diversity or PureSignal
             public bool FtWide;                     // FT8 / FT4 decoding: USB with 100..3100 Hz
+            public bool PreSaved;                   // frequency and mode from before the FT8 / FT4 window took the slice (given back when it lets go)
+            public double PreFreq; public int PreMode;
             public bool NeedFreq;                   // the DDC frequency has to be sent again (it was used by something else)
             public int Stream { get { return 2 + Index; } }
             public int Chan { get { return 2 * Stream; } }
@@ -281,6 +283,7 @@ namespace BrickSDR
             b.FtWide = on;
             if (on)
             {
+                if (!b.PreSaved) { b.PreSaved = true; b.PreFreq = b.FreqMHz; b.PreMode = b.Mode; }     // remembered, to come back to it
                 b.Mode = 1;                                         // USB, the decoder wants the audio of USB
                 ftSliceDial(i);
                 if (!b.On) { b.On = true; brickSliceApply(b); }
@@ -289,9 +292,24 @@ namespace BrickSDR
             }
             else
             {
-                brickSliceFilter(b);
-                BeginInvoke(new Action(() => brickSliceGain(b)));
+                ftSliceRestore(i);                                  // the RX button is off: the slice goes back to where it was before FT8 / FT4
             }
+            brickSlicesSave();
+        }
+
+        // gives the slice its frequency and mode from before the FT8 / FT4 window took it
+        private void ftSliceRestore(int i)
+        {
+            BrickSlice b = brickSlices[i];
+            b.FtWide = false;
+            if (b.PreSaved)
+            {
+                b.PreSaved = false;
+                b.Mode = b.PreMode;
+                brickSliceSetFreq(b, b.PreFreq, false);
+            }
+            try { brickSliceFilter(b); } catch { }
+            try { BeginInvoke(new Action(() => brickSliceGain(b))); } catch { }
             brickSlicesSave();
         }
 
@@ -320,8 +338,7 @@ namespace BrickSDR
             {
                 if (!_ftSliceOn[i]) continue;
                 _ftSliceOn[i] = false;
-                brickSlices[i].FtWide = false;
-                try { brickSliceFilter(brickSlices[i]); } catch { }
+                ftSliceRestore(i);                                  // the FT8 / FT4 window closes: the slice goes back to its frequency
             }
         }
 

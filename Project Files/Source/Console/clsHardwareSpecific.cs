@@ -340,6 +340,7 @@ namespace BrickSDR
                         case HPSDRHW.Saturn:
                             return 0.6121;
                         default:
+                            if (BrickHardware.Name == "Brick2 50W") return 0.52;   // Brick2 50W: PureSignal Linearity SetPk default
                             return 0.2899;
                     }
                 }

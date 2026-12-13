@@ -147,7 +147,6 @@ namespace BrickSDR
                     else TextRenderer.DrawText(g, "Tx", bold, new Rectangle(66, y, 40, RowH), fore, fl);
                     TextRenderer.DrawText(g, ((int)Math.Round(r.Hz)).ToString(CultureInfo.InvariantCulture).PadLeft(4), font, new Rectangle(Compact ? 98 : 158, y, 44, RowH), kTextDim, fl);
                     if (ShowBand) TextRenderer.DrawText(g, r.Band, bold, new Rectangle(Compact ? 140 : 212, y, 38, RowH), r.Rx == 1 ? Color.FromArgb(110, 170, 255) : Color.FromArgb(255, 170, 60), fl);
-                    if (warn) TextRenderer.DrawText(g, Warn(r), font, new Rectangle((Compact ? 140 : 212) + (ShowBand ? (Compact ? 34 : 38) : 0), y, Math.Max(10, Width - ((Compact ? 140 : 212) + (ShowBand ? (Compact ? 34 : 38) : 0))), RowH), Color.FromArgb(150, 110, 40), fl | TextFormatFlags.Right | TextFormatFlags.EndEllipsis);
                     TextRenderer.DrawText(g, r.Text, r.ToMe || r.Sent || r.Cq ? bold : font, new Rectangle((Compact ? 140 : 212) + (ShowBand ? (Compact ? 34 : 38) : 0), y, Math.Max(10, Width - ((Compact ? 140 : 212) + (ShowBand ? (Compact ? 34 : 38) : 0))), RowH), fore, fl | TextFormatFlags.EndEllipsis);
                 }
                 using (Pen p = new Pen(cLine)) g.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
@@ -324,6 +323,7 @@ namespace BrickSDR
                 if (bDual.Checked != c._ftDual) { bool was = setting; setting = true; bDual.Checked = c._ftDual; setting = was; }
                 { bool was = setting; setting = true; bRx1.Checked = c.FtWaterfallOn(0); bRx2.Checked = c.FtWaterfallOn(1); bRx1.Visible = c.RX2Enabled; bRx2.Visible = c.RX2Enabled; setting = was; }       // RX1 / RX2: the waterfall of that receiver is on or off
                 { bool was = setting; setting = true; bRx3.Checked = c.FtSliceActive(0); bRx4.Checked = c.FtSliceActive(1); bRx3.Visible = bRx4.Visible = c.BrickSlicesAvailable; setting = was; }
+                if (rxShown != c.RX2Enabled || slicesShown != c.BrickSlicesAvailable) layout();
                 c.FtSyncTxRx();                                         // Dual RX: the TX tag of VFO A / B is what decides the transmit receiver
                 activity.ShowBand = qso.ShowBand = c._ftDual;
                 bTx.On = c._ftTxEnable;
@@ -341,6 +341,8 @@ namespace BrickSDR
                 for (int i = 0; i < 5; i++) bMsg[i].On = c._ftMsgNo == i + 1 && c._ftCustom.Length == 0;
                 if (!msg.Box.Focused) msg.Text = c.FtNextMessage;
             }
+
+            private bool rxShown, slicesShown;
 
             private void layout()
             {
@@ -360,12 +362,15 @@ namespace BrickSDR
                 lblTxHz.Location = new Point(x, 40); x += lblTxHz.PreferredWidth + 4; txHz.Location = new Point(x, 37); x += txHz.Width + 12;
                 bAuto.Location = new Point(x, 37);
                 bDual.Location = new Point(bAuto.Right + 8, 37);
-                bRx1.Location = new Point(bDual.Right + 14, 37);
-                bRx2.Location = new Point(bRx1.Right + 4, 37);
-                bRx3.Location = new Point(bRx2.Right + 10, 37);
-                bRx4.Location = new Point(bRx3.Right + 4, 37);
-                bRobot.Location = new Point(Math.Max(bRx4.Right + 14 + robotMin.Width + 6, w - 8 - bRobot.Width), 37);
-                robotMin.Location = new Point(bRobot.Left - 6 - robotMin.Width, 37);
+                // hidden RX buttons take no room; if Auto CQ still does not fit, it gets a row of its own
+                int end = bDual.Right;
+                rxShown = c.RX2Enabled; slicesShown = c.BrickSlicesAvailable;
+                if (rxShown) { bRx1.Location = new Point(end + 14, 37); bRx2.Location = new Point(bRx1.Right + 4, 37); end = bRx2.Right; }
+                if (slicesShown) { bRx3.Location = new Point(end + 10, 37); bRx4.Location = new Point(bRx3.Right + 4, 37); end = bRx4.Right; }
+                bool wrap = end + 14 + robotMin.Width + 6 + bRobot.Width > w - 8;
+                bRobot.Location = new Point(w - 8 - bRobot.Width, wrap ? 66 : 37);
+                robotMin.Location = new Point(bRobot.Left - 6 - robotMin.Width, bRobot.Top);
+                int head = wrap ? 99 : 70;
                 // bottom: messages and TX
                 int rowY = h - 34;
                 bCq.Location = new Point(8, rowY);
@@ -380,10 +385,10 @@ namespace BrickSDR
                 slotBar.SetBounds(8, rowY - 30, (w - 24) / 2, 6);
                 inBar.SetBounds(slotBar.Right + 8, rowY - 30, w - 8 - (slotBar.Right + 8), 6);
                 // the lists
-                int wfH = Math.Max(0, Math.Min(150, (slotBar.Top - 4 - 70) - 96));
-                int top = 70 + (wfH > 40 ? wfH + 4 : 0), bot = slotBar.Top - 4;
+                int wfH = Math.Max(0, Math.Min(150, (slotBar.Top - 4 - head) - 96));
+                int top = head + (wfH > 40 ? wfH + 4 : 0), bot = slotBar.Top - 4;
                 wf.Visible = wfH > 40;
-                if (wfH > 40) wf.SetBounds(8, 70, w - 16, wfH);
+                if (wfH > 40) wf.SetBounds(8, head, w - 16, wfH);
                 int lw = Math.Max(300, Math.Min((int)((w - 24) * 0.58), w - 24 - 350));      // the QSO list on the right keeps at least 350 px: a reply to a call with the band mark must fit
                 activity.SetBounds(8, top, lw, Math.Max(40, bot - top));
                 qso.SetBounds(8 + lw + 8, top, w - 24 - lw, Math.Max(40, bot - top));

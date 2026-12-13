@@ -2797,6 +2797,8 @@ namespace BrickSDR
             always_save.Add(chkVFOSync.Name);
             always_save.Add(chkRX2.Name);
             always_save.Add(chkEnableMultiRX.Name);
+            always_save.Add(comboDisplayMode.Name);     // Brick-SDR: disabled while TX / RX2 off, but the chosen mode (Panafall ...) must be kept
+            always_save.Add(comboRX2DisplayMode.Name);
 
             List<string> a = new List<string>();
 
@@ -2806,6 +2808,7 @@ namespace BrickSDR
                 HashSet<string> seen = new HashSet<string>();
                 List<Control> flat = new List<Control>();
                 brickCollectStateControls(this, flat);
+                flat.Add(comboDisplayMode); flat.Add(comboRX2DisplayMode);   // they live on the Setup form, GetState() still restores them from here
                 foreach (Control c in flat)
                     if (!string.IsNullOrEmpty(c.Name) && seen.Add(c.Name))
                         addControlState(a, c, always_save, true, true);
@@ -28960,6 +28963,7 @@ namespace BrickSDR
                 }
                 Debug.Write("done...");
                 shutdownLogStringToPath("Before SetupForm.SaveOptions()");
+                wbClosing();    // Brick-SDR: an open Wide Band window forced the HPF bypass on; never save that, or it stays on after the restart
                 SetupForm.SaveOptions();
                 Debug.WriteLine("Saved!");
                 shutdownLogStringToPath("Before MultiMeterIOStopTimers()");

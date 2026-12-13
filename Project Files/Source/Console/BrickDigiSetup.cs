@@ -183,7 +183,7 @@ namespace BrickSDR
             Label gnote = new Label
             {
                 AutoSize = false, Location = new Point(354, 120), Size = new Size(312, 92), ForeColor = SystemColors.GrayText,
-                Text = "A call sign entry works too: \"3Y0K\" is that call only, \"UA*\" is every call starting with UA. Use it for expedition calls and new prefixes: the country table inside the program is from March 2026 and doesn't know them. A call the table doesn't know is never blocked."
+                Text = "A call sign entry works too: \"3Y0K\" is that call only, \"3Y*\" is every call starting with 3Y. Use it for expedition calls and new prefixes: the country table inside the program is from March 2026 and doesn't know them. A call the table doesn't know is never blocked."
             };
             CheckBox unk = new CheckBox { Text = "Do not answer stations whose country is unknown to the table (hashed calls, new prefixes, expeditions)", AutoSize = false, Size = new Size(650, 34), Location = new Point(16, 216), TextAlign = ContentAlignment.TopLeft, CheckAlign = ContentAlignment.TopLeft };
             unk.Checked = console.FtBlockUnknown;
@@ -250,7 +250,7 @@ namespace BrickSDR
             ft.Controls.Add(gt);
 
             // FT8 / FT4: the kind of CQ (window and Auto CQ)
-            GroupBox gq = new GroupBox { Text = "CQ call (CQ button and Auto CQ)", Location = new Point(10, 552), Size = new Size(680, 150) };
+            GroupBox gq = new GroupBox { Text = "CQ call (CQ button and Auto CQ)", Location = new Point(10, 552), Size = new Size(680, 182) };
             Label qinfo = new Label
             {
                 AutoSize = false, Location = new Point(16, 20), Size = new Size(650, 30),
@@ -288,6 +288,10 @@ namespace BrickSDR
             qcont.SelectedIndexChanged += (s, e) => { if (qsync || qcont.SelectedItem == null) return; console.FtCqArg = (string)qcont.SelectedItem; qrefresh(); };
             qcode.TextChanged += (s, e) => { if (qsync) return; string v = qcode.Text.Trim(); bool ok = v.Length > 0 && v.Length <= 4 && (v.All(ch => ch >= 'A' && ch <= 'Z' || ch >= 'a' && ch <= 'z') || (v.Length == 3 && v.All(char.IsDigit))); if (ok) { console.FtCqArg = v; qrefresh(); } };
             qrefresh();
+            Label qm = new Label { AutoSize = true, Location = new Point(16, 154), Text = "Tries without an answer (Auto CQ, Auto-sequence)" };
+            NumericUpDown qmax = new NumericUpDown { Location = new Point(330, 151), Width = 60, Minimum = 1, Maximum = 99, Value = console.FtCqMax };
+            qmax.ValueChanged += (s, e) => console.FtCqMax = (int)qmax.Value;
+            gq.Controls.AddRange(new Control[] { qm, qmax });
             gq.Controls.AddRange(new Control[] { qinfo, qk, qmode, qc, qcont, qo, qcode, qprev, qnote });
             ft.Controls.Add(gq);
 

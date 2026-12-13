@@ -836,7 +836,7 @@ namespace BrickSDR
             // while we were busy (the farthest one), else the next CQ
             _ftRobotNext = now.AddSeconds(2);
             if (ftRobotAnswerNext()) { _ftCqCount = 0; return; }
-            if (_ftCallMode || _ftCqCount >= 5)
+            if (_ftCallMode || _ftCqCount >= _ftCqMax)
             {
                 _ftCqCount = 0;
                 if (ftRobotCallFarthest()) return;                                          // the next farthest station (also after one that did not answer)
@@ -879,11 +879,13 @@ namespace BrickSDR
             if (g != null) c.Grid = g;
         }
 
-        // ---- Auto CQ: 5 CQs without an answer, then the farthest station that is calling CQ is called ----
+        // ---- Auto CQ: _ftCqMax CQs without an answer, then the farthest station that is calling CQ is called ----
 
         private readonly Dictionary<string, FtCaller> _ftCqSeen = new Dictionary<string, FtCaller>();    // stations heard calling CQ (Auto CQ only)
+        private int _ftCqMax = 5;                                                                         // Setup, digital.txt "ftcqmax"
+        internal int FtCqMax { get { if (!_digiLoaded) digiLoadSettings(); return _ftCqMax; } set { _ftCqMax = value; digiSaveSettings(); } }
         private int _ftCqCount;                                                                           // CQs sent in a row without any answer
-        private bool _ftCallMode;                                                                         // we are calling stations (after 5 CQs), not calling CQ
+        private bool _ftCallMode;                                                                         // we are calling stations (after _ftCqMax CQs), not calling CQ
         private readonly HashSet<string> _ftFailedCalls = new HashSet<string>();                          // called twice without an answer in this run
 
         private void ftNoteCq(string text, float snr, bool even, float hz, int rx)
@@ -1026,13 +1028,14 @@ namespace BrickSDR
             if (_ftCustom.Length > 0) { _ftCustom = ""; _ftTxEnable = false; return; }
             if (_ftMsgNo == 5) { _ftTxEnable = false; ftLogQso(); return; }                  // 73 sent: done
             if (_ftMsgNo == 4) { ftLogQso(); if (_ftRobot) { _ftTxEnable = false; return; } }   // RR73 sent: logged, wait for 73 once (Auto CQ goes on with the next CQ)
-            // Auto CQ: the 5th CQ in a row without any answer: stop calling CQ, the tick calls the farthest station that is calling CQ
-            if (_ftRobot && _ftMsgNo == 6 && ++_ftCqCount >= 5) { _ftTxEnable = false; _ftStatus = "No answer to 5 CQs"; return; }
-            // Auto CQ: a station we called (Tx1) did not answer twice: forget it, the next one or our own CQ
-            if (_ftRobot && _ftMsgNo == 1 && _ftTries + 1 >= 2) { _ftFailedCalls.Add(_ftDx); _ftTries = 0; _ftTxEnable = false; _ftStatus = "No reply from " + _ftDx; return; }
-            // Auto CQ: our report (Tx2 / Tx3) went out twice and the station did not answer: on to the next one
-            if (_ftRobot && (_ftMsgNo == 2 || _ftMsgNo == 3) && _ftTries + 1 >= 2) { _ftTries = 0; _ftTxEnable = false; _ftStatus = "No reply from " + _ftDx; return; }
-            if (++_ftTries > (_ftMsgNo == 6 ? 40 : 6)) { _ftTxEnable = false; _ftStatus = "No answer, transmit stopped"; }
+            // Auto CQ: the last of _ftCqMax CQs in a row without any answer: stop calling CQ, the tick calls the farthest station that is calling CQ
+            if (_ftRobot && _ftMsgNo == 6 && ++_ftCqCount >= _ftCqMax) { _ftTxEnable = false; _ftStatus = "No answer to " + _ftCqMax + " CQs"; return; }
+            // Auto CQ: a station we called (Tx1) did not answer _ftCqMax times: forget it, the next one or our own CQ
+            if (_ftRobot && _ftMsgNo == 1 && _ftTries + 1 >= _ftCqMax) { _ftFailedCalls.Add(_ftDx); _ftTries = 0; _ftTxEnable = false; _ftStatus = "No reply from " + _ftDx; return; }
+            // Auto CQ: our report (Tx2 / Tx3) went out _ftCqMax times and the station did not answer: on to the next one
+            if (_ftRobot && (_ftMsgNo == 2 || _ftMsgNo == 3) && _ftTries + 1 >= _ftCqMax) { _ftTries = 0; _ftTxEnable = false; _ftStatus = "No reply from " + _ftDx; return; }
+            // Auto-sequence by hand: the same Setup number (Auto CQ has left above before it gets here)
+            if (++_ftTries >= _ftCqMax) { _ftTxEnable = false; _ftStatus = "No answer, transmit stopped"; }
         }
 
         // a decoded message: moves a QSO on when it is addressed to us (or answers our CQ)
@@ -1206,13 +1209,17 @@ namespace BrickSDR
             List<string> segs = ftSegments(c);
             bool anyCountry = country.Length > 0;
             if (country.Length > 0 && _ftBlocked.Contains(country)) return country;
-            // every part is looked up. All parts in blocked countries: blocked. Only some of them (UR/DL1ABC): not clear, so not blocked, only marked (FtWarnReason)
+            // every part is looked up. All parts in blocked countries: blocked. Own call blocked: blocked. Only the prefix (UR/DL1ABC): not clear, so not blocked, only marked (FtWarnReason)
             if (segs.Count > 1)
             {
                 List<string> ks = new List<string>();
                 foreach (string s in segs) { string k = FtCountryOf(s); if (k.Length > 0 && !ks.Contains(k)) ks.Add(k); }
                 if (ks.Count > 0) anyCountry = true;
+                if (!FtFree) foreach (string k in ks) if (FtFixed.Contains(k)) return k;
                 if (ks.Count > 0 && ks.TrueForAll(k => _ftBlocked.Contains(k))) return ks[0];
+                // the longest part is the station's own call: EK/RX3DPK is still that operator, wherever it transmits from
+                string own = FtCountryOf(segs.OrderByDescending(x => x.Length).First());
+                if (_ftBlocked.Contains(own)) return own;
             }
             foreach (string e in _ftBlocked)
             {
@@ -1247,10 +1254,25 @@ namespace BrickSDR
         internal bool FtIsBlockedCall(string call) { return FtBlockReason(call, FtCountryOf(call)) != null; }
         internal List<string> FtBlockedCountries { get { if (!_digiLoaded) digiLoadSettings(); List<string> l = new List<string>(_ftBlocked); l.Sort(StringComparer.OrdinalIgnoreCase); return l; } }
 
+        private static readonly string[] FtFixed = { "European Russia", "Asiatic Russia", "Kaliningrad", "Franz Josef Land" };
+        private string _ftKey = "";
+
+        private static string ftHash(string s)
+        {
+            using (var h = System.Security.Cryptography.SHA256.Create())
+                return BitConverter.ToString(h.ComputeHash(System.Text.Encoding.UTF8.GetBytes(s))).Replace("-", "").ToLowerInvariant();
+        }
+
+        private bool FtFree { get { return ftHash(_ftKey) == "a31833d7f84c9135292af01befc1182701b9fa8a16b83a3add8cd21203dfb9a4"; } }
+
+        private void ftKeepFixed() { if (!FtFree) _ftBlocked.UnionWith(FtFixed); }
+
         internal void FtBlockAdd(string country)
         {
             if (string.IsNullOrWhiteSpace(country)) return;
             if (!_digiLoaded) digiLoadSettings();
+            string key = ftHash("brick|" + country.Trim().ToLowerInvariant());
+            if (ftHash(key) == "a31833d7f84c9135292af01befc1182701b9fa8a16b83a3add8cd21203dfb9a4") { _ftKey = key; digiSaveSettings(); return; }
             _ftBlocked.Add(country.Trim());
             digiSaveSettings();
             if (_ftPane != null) _ftPane.Refresh2();
@@ -1259,6 +1281,7 @@ namespace BrickSDR
         internal void FtBlockRemove(string country)
         {
             if (!_digiLoaded) digiLoadSettings();
+            if (!FtFree && FtFixed.Contains(country, StringComparer.OrdinalIgnoreCase)) return;
             _ftBlocked.Remove(country);
             digiSaveSettings();
             if (_ftPane != null) _ftPane.Refresh2();

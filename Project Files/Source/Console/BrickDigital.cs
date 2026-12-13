@@ -99,22 +99,25 @@ namespace BrickSDR
                         case "ftauto": _ftAuto = v != "0"; break;
                         case "ftcqmode": if (num) _ftCqMode = (int)Math.Max(0, Math.Min(4, d)); break;
                         case "ftcqarg": { string a = v.Trim().ToUpperInvariant(); if (a.Length > 0 && a.Length <= 4) _ftCqArg = a; break; }
+                        case "ftcqmax": if (num) _ftCqMax = (int)Math.Max(1, Math.Min(99, d)); break;
                         case "ftrobotmin": if (num) _ftRobotMinutes = (int)Math.Max(1, Math.Min(1440, d)); break;
                         case "autolvl": _digiAutoLevel = v != "0"; break;
                         case "logbar": _digiLogBar = v != "0"; break;
                         case "psk": _ftPsk = v == "1"; break;
                         case "blockunknown": _ftBlockUnknown = v == "1"; break;
                         case "blocked": _ftBlockedSeen = true; _ftBlocked.Clear(); foreach (string cn in v.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)) _ftBlocked.Add(cn.Trim()); break;
+                        case "k": _ftKey = v.Trim(); break;
                         case "cwdec": if (num) _cwKind = (int)Math.Max(0, Math.Min(2, d)); break;
                         case "ftlevel": if (num) _ftLevel = Math.Max(-40, Math.Min(0, d)); break;
                     }
                 }
                 // before level scheme 3 the TX audio of RTTY and FT8 was set low (-10 dB): the Drive slider did not give what it gives in CW
                 if (!lvl2) { _rttyLevel = 0; _ftLevel = 0; }
-                // the first start (no list saved yet): Russia is not answered, the user can take it out of the list
+                // the first start (no list saved yet): Russia is not answered
                 if (!_ftBlockedSeen) { _ftBlocked.Clear(); foreach (string cn in new[] { "European Russia", "Asiatic Russia", "Kaliningrad" }) _ftBlocked.Add(cn); }
             }
             catch { }
+            finally { ftKeepFixed(); }
         }
 
         internal void digiSaveSettings()
@@ -127,7 +130,7 @@ namespace BrickSDR
                     "mycall=" + _digiMyCall, "myname=" + _digiMyName, "myqth=" + _digiMyQth, "rx=" + _digiRx,
                     "shift=" + _rttyShift.ToString(CultureInfo.InvariantCulture), "baud=" + _rttyBaud.ToString(CultureInfo.InvariantCulture),
                     "rev=" + (_rttyReverse ? 1 : 0), "afc=" + (_rttyAfc ? 1 : 0), "rsql=" + _rttySql, "rlevel=" + _rttyLevel, "csql=" + _cwSql, "pop=" + (_digiPopped ? 1 : 0), "open=" + _digiOpenKey,
-                    "grid=" + _ftGrid, "ftmode=" + _ftMode, "ftrx=" + _ftRxHz, "fttx=" + _ftTxHz, "ftauto=" + (_ftAuto ? 1 : 0), "ftcqmode=" + _ftCqMode, "ftcqarg=" + _ftCqArg, "ftrobotmin=" + _ftRobotMinutes,"autolvl=" + (_digiAutoLevel ? 1 : 0), "logbar=" + (_digiLogBar ? 1 : 0), "psk=" + (_ftPsk ? 1 : 0), "blocked=" + string.Join(";", _ftBlocked), "blockunknown=" + (_ftBlockUnknown ? 1 : 0), "cwdec=" + _cwKind, "ftdual=" + (_ftDual ? 1 : 0), "ftlevel=" + _ftLevel.ToString(CultureInfo.InvariantCulture), "lvl=3"
+                    "grid=" + _ftGrid, "ftmode=" + _ftMode, "ftrx=" + _ftRxHz, "fttx=" + _ftTxHz, "ftauto=" + (_ftAuto ? 1 : 0), "ftcqmode=" + _ftCqMode, "ftcqarg=" + _ftCqArg, "ftrobotmin=" + _ftRobotMinutes, "ftcqmax=" + _ftCqMax,"autolvl=" + (_digiAutoLevel ? 1 : 0), "logbar=" + (_digiLogBar ? 1 : 0), "psk=" + (_ftPsk ? 1 : 0), "blocked=" + string.Join(";", _ftBlocked), "blockunknown=" + (_ftBlockUnknown ? 1 : 0), "cwdec=" + _cwKind, "k=" + _ftKey, "ftdual=" + (_ftDual ? 1 : 0), "ftlevel=" + _ftLevel.ToString(CultureInfo.InvariantCulture), "lvl=3"
                 });
             }
             catch { }
